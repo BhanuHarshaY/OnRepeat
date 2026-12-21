@@ -1,0 +1,338 @@
+'use strict'
+document.addEventListener("load",event=>{if(event.target.matches?.(".visual img"))event.target.classList.add("loaded")},true)
+// Keep the original log key so existing installations retain their workouts.
+const $=s=>document.querySelector(s), app=$('#app'), sheet=$('#sheet'), key='cadence-v1'
+const pad=n=>String(n).padStart(2,'0'), ymd=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
+const nowDay=()=>ymd(new Date()), asDate=d=>new Date(d+'T12:00:00'), plus=(d,n)=>{let x=asDate(d);x.setDate(x.getDate()+n);return ymd(x)}
+const fmt=(d,options={month:'short',day:'numeric'})=>asDate(d).toLocaleDateString('en-US',options)
+const weekday=d=>fmt(d,{weekday:'long'}), monday=d=>plus(d,-((asDate(d).getDay()+6)%7))
+const esc=s=>String(s??'').replace(/[<>"'&]/g,x=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'})[x])
+const clock=ms=>{let n=Math.floor(Math.max(0,ms)/1000);return (n>=3600?Math.floor(n/3600)+':':'')+pad(Math.floor(n/60)%60)+':'+pad(n%60)}
+const blank=()=>({days:{},plans:{},unit:'kg',auto:true,updated:0})
+let db=blank(),storageOK=true
+try{db=JSON.parse(localStorage.getItem(key))||db}catch{storageOK=false}
+let day=Object.keys(db.days).find(d=>db.days[d].running)||nowDay(),page='today',weekStart=monday(day),view='',msgTimer,restId
+const feelings=['Easy','Comfortable','Challenging','Too heavy']
+let wake
+async function awake(){
+ try{if(active()&&document.visibilityState==='visible'&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}
+ if(!active()&&wake){await wake.release();wake=null}}catch{}
+}
+function notify(text){let el=$('#toast');el.textContent=text;el.classList.add('show');clearTimeout(msgTimer);msgTimer=setTimeout(()=>el.classList.remove('show'),2900)}
+function save(){
+ db.updated=Date.now()
+ try{localStorage.setItem(key,JSON.stringify(db));storageOK=true}catch{storageOK=false;notify('Storage unavailable. Export before closing this page.')}
+ if(window.onWorkoutSave)window.onWorkoutSave()
+}
+const routine=d=>db.days[d]?.type||db.plans[d]||week[(asDate(d).getDay()+6)%7]
+const historyDates=()=>Object.keys(db.days).sort().reverse()
+function previous(id,comfortable=false){
+ for(const d of historyDates()){
+ if(d>=day)continue
+ const old=[...db.days[d].items].reverse().find(e=>e.id===id&&e.sets.some(s=>s.done&&s.w!=='')&&(!comfortable||e.feel==='Comfortable'))
+ if(old)return {d,unit:old.unit,sets:old.sets.filter(s=>s.done&&s.w!==''),feel:old.feel}
+ }
+}
+const weighted=id=>moves[id][4]==='reps'
+function entry(id){
+ const [, ,count,reps]=moves[id],last=weighted(id)&&previous(id)
+ const unit=last?.unit||db.unit
+ return {id,unit,sets:Array.from({length:count},(_,i)=>({w:last?last.sets[Math.min(i,last.sets.length-1)].w:'',r:reps,done:false})),feel:'',note:'',done:false}
+}
+function session(){
+ if(!db.days[day]){
+ const type=routine(day)
+ db.days[day]={type,items:plans[type][2].map(entry),index:0,elapsed:0,running:0,rest:0,finished:0}
+ }
+ return db.days[day]
+}
+const active=()=>historyDates().find(d=>db.days[d].running)
+const duration=s=>s.elapsed+(s.running?Date.now()-s.running:0)
+const current=()=>session().items[session().index]
+const countDone=s=>s.items.filter(e=>e.done).length
+const touched=s=>s&&(s.running||s.elapsed||s.finished||s.items.some(e=>e.done||e.edited||e.note||e.feel||e.sets.some(x=>x.done)))
+function button(action,label,cls='',desc='',data=''){return `<button type="button" data-act="${action}" data-v="${esc(data)}" class="${cls}" ${desc?'aria-label="'+esc(desc)+'" title="'+esc(desc)+'"':''}>${label}</button>`}
+const ico=(action,i,title,cls='',value='')=>button(action,icon(i),'icon '+cls,title,value)
+const nav=()=>`<nav>${[['today','Today'],['plan','Plan'],['history','History']].map(([n,t])=>button(n,icon(n)+t,page===n?'sel':'')).join('')}</nav>`
+function timer(s){
+ return `<div class="timer ${s.running?'running':''}">${button('timer',icon(s.running?'pause':'play',16)+'<b id="clock">'+clock(duration(s))+'</b> <span>'+(s.running?'Pause':s.elapsed?'Resume':'Start timer')+'</span>','timebtn',s.running?'Pause timer':s.elapsed?'Resume timer':'Start timer')}${s.running||s.elapsed?button('finish','Finish','finish'):''}</div>`
+}
+function summary(e){
+ const [, , , ,u]=moves[e.id],sets=e.sets
+ const reps=sets.every(x=>x.r===sets[0].r)?sets[0].r:'varied'
+ return (u==='min'?'':sets.length+' × ')+reps+(u==='reps'?' reps':' '+u)
+}
+function list(s){
+ return `<div class="list">${s.items.map((e,i)=>button('jump',`<span class="num">${e.done?icon('check',16):pad(i+1)}</span><span>${moves[e.id][0]}</span><small>${summary(e)}</small>`,'row '+(i===s.index?'chosen ':'')+(e.done?'checked':''),'',i)).join('')}</div>${button('add',icon('plus',17)+'Add exercise','add')}`
+}
+function lastLine(last){
+ if(!last)return ''
+ return [...new Set(last.sets.map(x=>x.w))].join(' / ')+' '+last.unit+' · '+last.sets.map(x=>x.r).join(', ')+' reps'
+}
+function card(e,s){
+ const {id,sets,feel}=e,[name,,,target,u,rest]=moves[id],wt=weighted(id),prev=wt&&previous(id),comf=wt&&previous(id,true)
+ const hint=prev?`Last time <b>${lastLine(prev)}</b>${prev.feel?' · '+prev.feel:''}`:u==='min'?'Duration in minutes':`Target <b>${summary({id,sets:Array(moves[id][2]).fill({r:target})})}</b>${rest?' &nbsp;·&nbsp; '+(rest>=60?Math.floor(rest/60)+'m '+(rest%60?rest%60+'s':''):rest+'s')+' rest':''}`
+ return `<article id="card">
+ <button class="hero" data-act="guide" aria-label="How to do ${name}">
+ ${visual(id,id==='leg'?1:0)}
+ <span class="tag">${e.done?icon('check',14)+' Done':pad(s.index+1)+' / '+pad(s.items.length)}</span>
+ <span class="guide">${icon('info',16)} Technique</span></button>
+ <section class="inside"><div class="line"><h2>${button('guide',name)}</h2>${ico('note','edit','Machine settings and notes',e.note?'blue':'')}</div>
+ <div class="hint">${hint}${comf&&prev?.d!==comf.d?'<br>Last comfortable <b>'+lastLine(comf)+'</b>':''}</div>
+ <div class="sets ${wt?'':'plain'}">
+ <div class="set labels"><span>Set</span>${wt?button('unit','Weight ('+e.unit+') '+icon('down',12),'','Change weight unit'):''}<span>${u==='reps'?'Reps':u==='min'?'Minutes':u==='sec'?'Seconds':'Reps / side'}</span><span>Done</span></div>
+ ${sets.map((x,i)=>`<div class="set ${x.done?'marked':''}"><b>${i+1}</b>${wt?`<input inputmode="decimal" data-field="w" data-i="${i}" aria-label="Weight for set ${i+1} in ${e.unit}" placeholder="—" value="${esc(x.w)}">`:''}<input inputmode="${u==='min'?'decimal':'numeric'}" data-field="r" data-i="${i}" aria-label="${u} for set ${i+1}" value="${esc(x.r)}">${button('set',icon('check',19),'tick','Set '+(i+1)+(x.done?' complete, uncheck':' done'),i)}</div>`).join('')}
+ </div>
+ <div class="line extras">${button('more',icon('plus',15)+'Set')}${sets.length>1?button('less',icon('minus',15)+'Set'):''}<span></span>${rest?button('rest',icon('timer',15)+clock(rest*1000)+' rest'):''}</div>
+ ${u!=='min'?`<div class="feel">${feelings.map(f=>button('feel',f,f===feel?'picked':'','',f)).join('')}</div>`:''}
+ <div class="actions">${ico('prev','back','Previous exercise','secondary')}${button('done',(e.done?'Next exercise':'Complete')+icon('arrow',19),'primary')}${ico('skip','skip','Skip for now','secondary')}</div>
+ <div class="gesture">Swipe left to go back &nbsp;·&nbsp; Swipe right to complete</div>
+ </section></article>`
+}
+function workout(){
+ const s=session(),p=plans[s.type],e=current(),done=countDone(s)
+ return `<div class="session-head"><div><div class="eyebrow">${weekday(day)}, ${fmt(day)}</div>
+ <div class="title"><h1>${p[0]}</h1>${ico('swap','swap','Swap workout days')}</div></div>${s.finished?button('reopen','Reopen session','secondary'):timer(s)}</div>
+ <div id="restbar" hidden></div>
+ ${s.finished?`<div class="panel summary"><div class="eyebrow">Workout saved</div><h2>${clock(duration(s))} · ${done} exercises</h2>${results(s)}${button('history','View history','primary')}</div>`:`
+ <div class="workspace">
+ <aside><div class="line"><h3>Exercises <span>${done}/${s.items.length}</span></h3><small>${p[1]}</small></div>
+ <div class="track"><div style="width:${done*100/(s.items.length||1)}%"></div></div>${list(s)}
+ ${s.type==='strength'?'<p class="tip">Warm up at your own pace. Start the session timer whenever you’re ready.</p>':''}</aside>
+ <div class="deck">
+ <div class="mobileline">${button('list',icon('list',18)+'Exercises · '+done+'/'+s.items.length)}${button('add',icon('plus',16)+'Add exercise')}</div>
+ ${e?card(e,s):`<div class="panel summary"><h2>${s.items.length?'Session review':'No exercises planned'}</h2><p>${s.items.length?done+' of '+s.items.length+' complete. Return to any exercise or finish now.':'Use the timer on its own or add something you feel like doing.'}</p>${button('finish','Finish session','primary')}${s.items.length?button('prev',icon('back')+'Previous exercise','add'):''}${list(s)}</div>`}
+ </div></div>`}`
+}
+function results(s){
+ return s.items.filter(e=>e.sets.some(x=>x.done)).map(e=>`<div class="result"><b>${moves[e.id][0]}</b><div>${e.sets.filter(x=>x.done).map(x=>(weighted(e.id)&&x.w!==''?x.w+' '+e.unit+' × ':'')+x.r+' '+moves[e.id][4]).join(' &nbsp; / &nbsp; ')}${e.feel?' · '+e.feel:''}</div>${e.note?'<small>'+esc(e.note)+'</small>':''}</div>`).join('')||'<p>Timer only</p>'
+}
+function plan(){
+ let rows=''
+ for(let i=0;i<7;i++){
+ const d=plus(weekStart,i),s=db.days[d],p=plans[routine(d)]
+ rows+=`<div class="day ${d===nowDay()?'thisday':''}">${button('date','<span class="date">'+fmt(d,{weekday:'short'})+'<b>'+asDate(d).getDate()+'</b></span><span><b>'+p[0]+'</b><small>'+(s?.finished?'Completed · '+clock(duration(s)):touched(s)?'In progress':p[1])+'</small></span>','dayname','',d)}${ico('swap','swap','Swap '+fmt(d),'',d)}${ico('choose','edit','Change '+fmt(d),'',d)}</div>`
+ }
+ return `<div class="narrow"><div class="session-head"><h1>Plan</h1>${button('thisweek','This week','secondary')}</div><div class="panel"><div class="line">${ico('week','back','Previous week','',-7)}<h3>${fmt(weekStart)} – ${fmt(plus(weekStart,6))}</h3>${ico('week','next','Next week','',7)}</div>${rows}</div><p class="tip">Swap two days with the arrows. The pencil changes one day. Unscheduled weeks repeat your December routine.</p></div>`
+}
+function logPage(){
+ const days=historyDates().filter(d=>touched(db.days[d]))
+ return `<div class="narrow"><div class="session-head"><h1>History</h1>${button('export',icon('download',17)+'Export','secondary')}</div>
+ ${days.map(d=>{const s=db.days[d];return `<details class="panel"><summary><div class="eyebrow">${weekday(d)}, ${fmt(d)}</div><h3>${plans[s.type][0]}</h3><small>${clock(duration(s))} · ${countDone(s)} exercises · ${s.finished?'Complete':'In progress'}</small></summary>${results(s)}${button('date','View session','add','',d)}</details>`}).join('')||'<div class="panel summary"><h2>Your log is ready</h2><p>Start a timer or log a set to see your sessions here.</p>'+button('today','Open today','primary')+'</div>'}</div>`
+}
+function render(){
+ app.innerHTML=`<header><div class="bar">${button('today','<img src="mark.svg" alt="">OnRepeat','brand')}${nav()}${ico('settings','settings','Settings and backup')}</div></header>
+ <main>${!storageOK?'<p class="error">Storage is unavailable. Export your session before closing.</p>':''}${active()&&day!==active()?button('date','Return to running session · '+fmt(active()),'add','',active()):''}${page==='today'?workout():page==='plan'?plan():logPage()}</main>`
+ tick();bindSwipe()
+}
+function tick(){
+ const s=db.days[day]
+ if(!s)return
+ if($('#clock'))$('#clock').textContent=clock(duration(s))
+ const bar=$('#restbar')
+ if(bar){
+ const remains=s.rest-Date.now()
+ bar.hidden=!(remains>0)
+ if(!bar.hidden)bar.innerHTML='Rest &nbsp; <b>'+clock(remains+999)+'</b>'+button('longer','+15 s')+button('stoprest','End rest')
+ if(s.rest&&remains<=0){s.rest=0;save();navigator.vibrate?.([100,70,100]);notify('Rest complete')}
+ }
+}
+setInterval(tick,500)
+function modal(title,html,mode=''){
+ view=mode
+ sheet.innerHTML='<div class="line"><h2>'+title+'</h2>'+ico('close','x','Close')+'</div>'+html
+ if(!sheet.open)sheet.showModal()
+ sheet.scrollTop=0
+}
+function closeSheet(){sheet.close();view=''}
+function details(){
+ const e=current(),id=e.id,[name,,,,,,focus,tips]=moves[id]
+ const old=historyDates().filter(d=>d<day).map(d=>[d,db.days[d].items.find(x=>x.id===id&&x.sets.some(t=>t.done))]).filter(pair=>pair[1]).slice(0,6)
+ modal(name,`<div class="pair ${!moves[id][1]?'single':''}">${visual(id)}${moves[id][1]?visual(id,1):''}</div>
+ <div class="line focus"><div><div class="eyebrow">Muscles worked</div><h3>${focus}</h3></div>${anatomy(id)}</div>
+ <h3>How to do it</h3><ol>${tips.split('|').map(t=>'<li>'+t+'</li>').join('')}</ol>
+ ${old.length?'<h3>Recent sessions</h3>'+old.map(([d,x])=>'<div class="hint">'+fmt(d)+'</div>'+results({items:[x]})).join(''):''}
+ ${button('close','Back to workout','primary')}`)
+}
+function selectDay(d){closeSheet();day=d;if(db.days[d]&&!logged(db.days[d]))setPlan(d,routine(d));page='today';render();window.scrollTo(0,0)}
+function startSwap(d){
+ const opts=Array.from({length:7},(_,i)=>plus(d,i+1))
+ modal('Swap '+fmt(d),`<p>Move <b>${plans[routine(d)][0]}</b> to another day and bring that workout here. Your clock stays on its original date.</p>
+ <label>Swap with<input type="date" id="swapdate" value="${opts[0]}"></label>${button('doswap','Swap days','primary','',d)}<div class="choices">${opts.map(t=>button('doswap',fmt(t,{weekday:'short',month:'short',day:'numeric'})+'<small>'+plans[routine(t)][0]+'</small>','option','',d+'|'+t)).join('')}</div>`)
+}
+function logged(s){return s&&(s.finished||s.modified||s.items.some(e=>e.done||e.edited||e.feel||e.note||e.sets.some(x=>x.done)))}
+function setPlan(d,p){
+ db.plans[d]=p
+ const s=db.days[d]
+ if(s){
+ let origin=day;day=d
+ s.type=p;s.index=0;s.items=plans[p][2].map(entry);s.rest=0
+ day=origin
+ }
+}
+function change(d,p,t){
+ if(!/^\d{4}-\d\d-\d\d$/.test(d)||!plans[p]||t===d)return notify('Pick a different date')
+ if(logged(db.days[d])||t&&logged(db.days[t]))return modal('Keep your logs safe','<p>One of these days already has exercise edits or a finished session. Choose an untouched day instead. You can still add exercises to a session in progress.</p>'+button('close','Close','primary'))
+ let old=routine(d)
+ setPlan(d,p);if(t)setPlan(t,old)
+ closeSheet();save();render();notify(t?'Swapped '+fmt(d)+' and '+fmt(t):'Plan updated')
+}
+function settings(){
+ modal('Settings',`<h3>Default weight</h3><div class="feel">${['kg','lb'].map(u=>button('default',u,u===db.unit?'picked':'','',u)).join('')}</div>
+ <p>Logged exercises keep their own unit. Tap the weight heading on a card to change it.</p>
+ ${button('auto','Automatic rest timer <b>'+(db.auto?'On':'Off')+'</b>','option')}
+ <h3>Workout data</h3><p id="storage">${window.cloud?'Local copy saved on this device.':'Stored in this browser on this device. Export a backup before clearing site data or changing devices.'}</p>
+ ${window.cloud?button('sync','Cloud sync','option'):''}
+ ${button('export','Export backup'+icon('download'),'option')}${button('import','Restore backup'+icon('next'),'option')}
+ <h3>About OnRepeat</h3><p>December foundation plan. Photos from <a target="_blank" rel="noreferrer" href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a>. Machines may vary. Stop if a movement hurts or you feel unwell.</p>`)
+}
+function pause(s){if(s.running){s.elapsed=duration(s);s.running=0}}
+function checked(e,x){return Number(x.r)>0&&Number(x.r)<=9999&&(!weighted(e.id)||x.w===''||Number(x.w)>=0&&Number(x.w)<=9999)}
+function complete(s,e){
+ if(!e)return
+ if(!e.sets.every(x=>checked(e,x)))return notify('Check reps or time before saving')
+ if(!e.done){
+ e.sets.forEach(x=>x.done=true);e.done=true;e.edited=true
+ if(db.auto&&moves[e.id][5]&&s.index<s.items.length-1&&!s.rest)s.rest=Date.now()+moves[e.id][5]*1000
+ }
+ s.index++;navigator.vibrate?.(30)
+ save();render()
+}
+function handle(action,v){
+ const s=session(),e=current(),i=Number(v)
+ switch(action){
+ case 'close':closeSheet();return
+ case 'today':selectDay(active()||nowDay());return
+ case 'plan':weekStart=monday(day);page='plan';break
+ case 'history':page='history';break
+ case 'thisweek':weekStart=monday(nowDay());break
+ case 'week':weekStart=plus(weekStart,i);break
+ case 'date':selectDay(v);return
+ case 'swap':return startSwap(v||day)
+ case 'doswap':{
+ const [a,b]=v.split('|'),t=b||$('#swapdate').value
+ if(!t||isNaN(asDate(t)))return notify('Choose a date')
+ return change(a,routine(t),t)}
+ case 'choose':return modal('Plan for '+fmt(v),Object.entries(plans).map(([id,p])=>button('chooseplan',p[0]+'<small>'+p[1]+'</small>','option','',v+'|'+id)).join(''))
+ case 'chooseplan':return change(...v.split('|'))
+ case 'settings':return settings()
+ case 'default':db.unit=v;s.items.filter(item=>!item.edited&&item.sets.every(x=>x.w==='')).forEach(item=>item.unit=v);save();render();settings();return
+ case 'auto':db.auto=!db.auto;save();settings();return
+ case 'timer':
+ if(s.running)pause(s)
+ else if(active())return notify('Pause the running session first')
+ else s.running=Date.now()
+ awake();break
+ case 'finish':return modal('Finish session?',`<p>${clock(duration(s))} elapsed · ${countDone(s)} of ${s.items.length} exercises complete. Only checked sets count toward your history.</p>${button('end','Save and finish','primary')}${button('close','Keep going','add')}`)
+ case 'end':pause(s);s.finished=Date.now();s.rest=0;closeSheet();awake();break
+ case 'reopen':s.finished=0;s.index=Math.min(s.index,Math.max(0,s.items.length-1));break
+ case 'prev':if(s.index===0)return notify('First exercise');s.index--;break
+ case 'skip':s.index=Math.min(s.items.length,s.index+1);break
+ case 'jump':s.index=i;closeSheet();break
+ case 'list':return modal('Workout order',list(s))
+ case 'guide':return details()
+ case 'done':return complete(s,e)
+ case 'note':{
+ const old=historyDates().filter(d=>d<day).map(d=>db.days[d].items.find(x=>x.id===e.id&&x.note)?.note).find(Boolean)
+ return modal('Machine settings',`<p>${old?'Previous note · '+esc(old):'Save your seat height, pin or other setup details.'}</p><textarea id="note" rows="4" maxlength="450" placeholder="Seat 4, back pad 2…">${esc(e.note||old||'')}</textarea>${button('savenote','Save note','primary')}`)}
+ case 'savenote':e.note=$('#note').value.trim();e.edited=true;closeSheet();break
+ case 'add':{
+ const order=['walk','bike','elliptical','erg','jog','easy','warm','cool','stretch','gentle',...plans.strength[2]]
+ return modal('Add exercise','<p>Append to this session only. Your timer keeps running.</p>'+order.map(id=>button('append',moves[id][0]+'<small>'+moves[id][2]+' × '+moves[id][3]+' '+moves[id][4]+'</small>','option','',id)).join(''))}
+ case 'append':s.items.push(entry(v));s.modified=true;closeSheet();notify(moves[v][0]+' added');break
+ case 'more':if(e.sets.length>=20)return notify('Set limit reached');e.sets.push({...e.sets.at(-1),done:false});e.done=false;e.edited=true;break
+ case 'less':if(e.sets.length<=1)return
+ if(e.sets.at(-1).done)return notify('Uncheck the last set to remove it')
+ e.sets.pop();e.edited=true;break
+ case 'feel':e.feel=e.feel===v?'':v;e.edited=true;break
+ case 'unit':{
+ const u=e.unit==='kg'?'lb':'kg'
+ e.sets.forEach(x=>{if(x.w!=='')x.w=+(x.w*(u==='kg'?0.45359237:2.20462262)).toFixed(2)})
+ e.unit=u;e.edited=true;break}
+ case 'set':{
+ let x=e.sets[i]
+ if(!x.done&&!checked(e,x))return notify('Enter a valid rep count or time')
+ x.done=!x.done;e.edited=true;e.done=e.sets.every(t=>t.done)
+ if(x.done&&db.auto&&moves[e.id][5])s.rest=Date.now()+moves[e.id][5]*1000
+ if(!x.done)s.rest=0
+ break}
+ case 'rest':s.rest=Date.now()+moves[e.id][5]*1000;break
+ case 'stoprest':s.rest=0;break
+ case 'longer':s.rest+=15000;break
+ case 'export':{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='OnRepeat-'+nowDay()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return}
+ case 'import':$('#upload').click();return
+ case 'restore':db=pending;pending=null;closeSheet();day=active()||nowDay();page='today';break
+ case 'sync':return window.syncUI?.()
+ default:return
+ }
+ save();render()
+}
+let pending
+function valid(data){
+ const dateKey=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&ymd(asDate(d))===d
+ const num=x=>Number.isFinite(x)&&x>=0
+ const unit=u=>['kg','lb'].includes(u)
+ const val=x=>x===''||num(x)&&x<=9999
+ return data&&num(data.updated)&&unit(data.unit)&&typeof data.auto==='boolean'&&data.days&&data.plans&&!Array.isArray(data.days)&&!Array.isArray(data.plans)&&Object.entries(data.plans).every(([d,p])=>dateKey(d)&&typeof p==='string'&&Object.hasOwn(plans,p))&&Object.entries(data.days).every(([d,s])=>dateKey(d)&&typeof s.type==='string'&&Object.hasOwn(plans,s.type)&&[s.elapsed,s.running,s.rest,s.finished].every(num)&&Number.isInteger(s.index)&&s.index>=0&&s.index<=s.items.length&&Array.isArray(s.items)&&s.items.every(e=>typeof e.id==='string'&&Object.hasOwn(moves,e.id)&&unit(e.unit)&&(!e.feel||feelings.includes(e.feel))&&Array.isArray(e.sets)&&e.sets.length&&e.sets.every(x=>val(x.w)&&val(x.r))))
+}
+$('#upload').onchange=async ev=>{
+ try{
+ const file=ev.target.files[0];if(!file)return
+ if(file.size>5000000)throw Error()
+ const data=JSON.parse(await file.text());if(!valid(data))throw Error()
+ pending=data;modal('Restore backup?','<p>This replaces the log on this device with '+Object.keys(data.days).length+' days from your file. Export first to keep a copy.</p>'+button('export','Export current log','add')+button('restore','Replace local log','primary'))
+ }catch{modal('Invalid backup','<p>Select an unmodified OnRepeat JSON backup.</p>')}
+ ev.target.value=''
+}
+let blockClick=0
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-act]')
+ if(!b||Date.now()<blockClick)return
+ handle(b.dataset.act,b.dataset.v||'')
+})
+document.addEventListener('input',ev=>{
+ const t=ev.target,field=t.dataset.field
+ if(!field)return
+ const e=current(),i=Number(t.dataset.i),x=e.sets[i],decimal=field==='w'||moves[e.id][4]==='min'
+ const raw=t.value.replace(',','.')
+ if(!(decimal?/^\d{0,4}(\.\d{0,2})?$/:/^\d{0,4}$/).test(raw)){t.value=x[field];return}
+ x[field]=raw===''||raw==='.'?'':Number(raw)
+ if(field==='w'&&i===0)e.sets.slice(1).forEach((item,n)=>{
+ if(!item.done&&!item.manual){item.w=x.w;document.querySelector('[data-field=w][data-i="'+(n+1)+'"]').value=x.w}
+ })
+ if(field==='w')x.manual=true
+ e.edited=true
+ if(x.done&&!checked(e,x)){x.done=false;e.done=false;t.closest('.set').classList.remove('marked')}
+ save()
+})
+document.addEventListener('focusin',ev=>{if(ev.target.dataset.field)ev.target.select()})
+function bindSwipe(){
+ const card=$('#card');if(!card)return
+ let start=null
+ card.onpointerdown=ev=>{
+ if(!ev.isPrimary||ev.button!==0||ev.target.closest('input,textarea,.tick,.actions,.extras,.feel,.labels,.icon'))return
+ start=[ev.clientX,ev.clientY,ev.pointerId]
+ }
+ card.onpointermove=ev=>{
+ if(!start||start[2]!==ev.pointerId)return
+ const dx=ev.clientX-start[0],dy=ev.clientY-start[1]
+ if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>12){reset();return}
+ if(Math.abs(dx)>10){
+ card.setPointerCapture(ev.pointerId)
+ card.style.transform='translateX('+dx*.48+'px) rotate('+dx*.012+'deg)'
+ card.dataset.direction=dx>0?'right':'left'
+ }}
+ function reset(){start=null;card.style.transform='';delete card.dataset.direction}
+ card.onpointercancel=reset
+ card.onpointerup=ev=>{
+ if(!start)return
+ const dx=ev.clientX-start[0],dy=ev.clientY-start[1];reset()
+ if(Math.abs(dx)>12)blockClick=Date.now()+220
+ if(Math.abs(dx)>Math.min(76,card.clientWidth*.22)&&Math.abs(dx)>Math.abs(dy)*1.5)handle(dx>0?'done':'prev')
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();awake()}})
+window.addEventListener('storage',ev=>{if(ev.key===key&&ev.newValue){let newer=JSON.parse(ev.newValue);if(newer.updated>=db.updated&&valid(newer)){db=newer;render()}}})
+render();awake()
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>notify('Offline mode unavailable'))
