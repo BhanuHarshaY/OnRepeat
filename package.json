@@ -3,9 +3,16 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "node build.cjs"
+    "build": "node build.cjs",
+    "test": "node --test tests/*.test.*"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "@vercel/blob": "^2.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "esbuild": "^0.28.2",
+    "jsdom": "^25.0.1"
   }
 }

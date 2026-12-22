@@ -1,5 +1,5 @@
 const version='CACHE_VERSION',photos=PHOTO_FILES
-const shell=['./','index.html','style.css','app.webmanifest','mark.svg','icon.png','plex.woff2','art.js','moves.js','app.js','config.js','sync.js']
+const shell=['./','index.html','style.css','app.webmanifest','mark.svg','icon.png','plex.woff2','art.js','moves.js','app.js','config.js','sync.js','account.js']
 self.addEventListener('install',ev=>ev.waitUntil((async()=>{
  const cache=await caches.open(version)
  await cache.addAll(shell)

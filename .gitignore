@@ -12,3 +12,4 @@ npm-debug.log*
 # Workout exports
 /[Oo]n[Rr]epeat-*.json
 /cadence-*.json
+/public/account.js

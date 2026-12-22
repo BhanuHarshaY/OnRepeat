@@ -25,7 +25,7 @@
  if($('#cloudStatus'))$('#cloudStatus').textContent=status
  }
  async function send(){
- if(!saved||conflict)return
+ if(!saved||conflict||window.account?.signedIn)return
  if(busy){pendingSave=true;return}
  busy=true;feedback('Saving encrypted backup…')
  try{
@@ -41,7 +41,7 @@
  if(conflict)notify('Backup conflict. Your local copy is safe.')
  }finally{busy=false;if(pendingSave){pendingSave=false;queue()}}
  }
- function queue(){clearTimeout(delay);if(saved&&!conflict)delay=setTimeout(send,6000)}
+ function queue(){clearTimeout(delay);if(!window.account?.signedIn&&saved&&!conflict)delay=setTimeout(send,6000)}
  window.onWorkoutSave=queue
  window.addEventListener('online',()=>{if(saved&&db.updated!==saved.updated)queue()})
  if(saved&&db.updated!==saved.updated)queue()
@@ -67,9 +67,10 @@
  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},await secret(code),buf.slice(12))
  const data=JSON.parse(new TextDecoder().decode(bytes))
  if(!valid(data))throw Error()
- if(view!=='cloud')return
+ if(view!=='cloud'||window.account?.signedIn)return
  modal('Restore workout log?',`<p>This backup has ${Object.keys(data.days).length} days. Restoring replaces local data. Save a copy before continuing.</p>${button('export','Export local log','add')}<button class="primary" id="accept">Restore and connect</button>`)
  $('#accept').onclick=()=>{
+ if(window.account?.signedIn)return
  clearTimeout(delay);saved={code,etag:remote.etag,updated:data.updated,at:Date.now()};conflict=false;status='';persist()
  db=data;localStorage.setItem(key,JSON.stringify(db));selectDay(active()||nowDay());notify('Workout log restored')
  }

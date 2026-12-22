@@ -16,6 +16,7 @@ async function get([id,n]){
  }catch(e){console.log('Using dynamic photo or diagram for',id,n,e.message)}
 }
 async function build(){
+ require('./src/build.cjs')(process.env)
  let queue=Object.keys(moves).filter(id=>moves[id][1]).flatMap(id=>[[id,0],[id,1]])
  await Promise.all(Array.from({length:8},async()=>{while(queue.length)await get(queue.shift())}))
  fs.writeFileSync('public/config.js','window.cloud=true;window.bundled='+JSON.stringify(bundled.sort()))
