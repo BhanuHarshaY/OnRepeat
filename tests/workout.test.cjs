@@ -1,67 +1,209 @@
-const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('node:assert/strict')
-const data=f=>f==="config.js"?"window.cloud=true;window.bundled=[]":fs.readFileSync('public/'+f,'utf8')
-let dom,w,$,click,read,code
-function mount(log){
- if(dom)dom.window.close()
- dom=new JSDOM(data('index.html'),{url:'https://example.org',runScripts:'outside-only'})
- w=dom.window
- w.HTMLDialogElement.prototype.close=function(){this.open=false}
- w.HTMLDialogElement.prototype.showModal=function(){this.open=true}
- w.scrollTo=()=>{}
- if(log)w.localStorage.setItem('cadence-v1',log)
- w.eval(['moves.js','art.js','config.js','app.js'].map(data).join(';\n')+';window.access={session,current,valid,handle,selectDay,db,active,previous}')
- $=s=>w.document.querySelector(s)
- click=(a,val)=>{const elem=$('[data-act="'+a+'"]'+(val===undefined?'':'[data-v="'+val+'"]'));assert(elem,'missing '+a);elem.click()}
- read=()=>w.localStorage.getItem('cadence-v1')
+const { JSDOM } = require('jsdom'),
+  fs = require('fs'),
+  assert = require('node:assert/strict')
+const data = (f) =>
+  f === 'config.js' ? 'window.cloud=true;window.bundled=[]' : fs.readFileSync('public/' + f, 'utf8')
+let dom, w, $, click, read, code
+function mount(log, guided = true) {
+  if (dom) dom.window.close()
+  dom = new JSDOM(data('index.html'), { url: 'https://example.org', runScripts: 'outside-only' })
+  w = dom.window
+  w.HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
+  w.HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  w.scrollTo = () => {}
+  w.structuredClone = structuredClone
+  if (guided) w.account = { guided: true }
+  if (log) w.localStorage.setItem('cadence-v1', log)
+  w.eval(
+    ['moves.js', 'catalog.js', 'exercises.js', 'demos.js', 'art.js', 'training.js', 'config.js', 'app.js']
+      .map(data)
+      .join(';\n') + ';window.access={session,current,valid,handle,selectDay,db,active,previous}',
+  )
+  $ = (s) => w.document.querySelector(s)
+  click = (a, val) => {
+    const elem = $('[data-act="' + a + '"]' + (val === undefined ? '' : '[data-v="' + val + '"]'))
+    assert(elem, 'missing ' + a)
+    elem.click()
+  }
+  read = () => w.localStorage.getItem('cadence-v1')
 }
-function input(f,v,i=0){let t=$('[data-field='+f+'][data-i="'+i+'"]');t.value=v;t.dispatchEvent(new w.Event('input',{bubbles:true}))}
+function input(f, v, i = 0) {
+  let t = $('[data-field=' + f + '][data-i="' + i + '"]')
+  t.value = v
+  t.dispatchEvent(new w.Event('input', { bubbles: true }))
+}
 mount()
-const today='2026-12-21',tom='2026-12-22'
+const today = '2026-12-21',
+  tom = '2026-12-22'
 w.access.selectDay(today)
-assert.equal(w.access.session().items.length,11)
+assert.equal(w.access.session().items.length, 11)
 click('timer')
-const ts=w.access.session().running
+const ts = w.access.session().running
 assert(ts)
-click('swap');click('doswap',today+'|'+tom)
-assert.equal(w.access.session().type,'cardio')
-assert.equal(w.access.session().running,ts)
-click('swap');click('doswap',today+'|'+tom)
-click('add');click('append','bike')
-assert.equal(w.access.session().items.at(-1).id,'bike')
-assert.equal(w.access.session().running,ts)
-input('w','17.5')
-assert.equal(w.access.current().sets[1].w,17.5)
-click('feel','Comfortable');click('set',0)
-assert(w.access.session().rest>0)
-click('done');assert.equal(w.access.current().id,'chest')
-click('prev');assert.equal(w.access.current().done,true)
-click('guide');assert($('#sheet').textContent.includes('Quads'));click('close')
-mount(read());assert.equal(w.access.session().running,ts)
-assert.equal(w.access.current().sets[0].w,17.5)
-click('timer');click('finish');click('end')
-assert.equal(w.access.active(),undefined)
+click('swap')
+click('doswap', today + '|' + tom)
+assert.equal(w.access.session().type, 'cardio')
+assert.equal(w.access.session().running, ts)
+click('swap')
+click('doswap', today + '|' + tom)
+click('add')
+click('pick', 'bike')
+click('commitPicks')
+assert.equal(w.access.session().items.at(-1).id, 'bike')
+assert.equal(w.access.session().running, ts)
+input('w', '17.5')
+assert.equal(w.access.current().sets[1].w, 17.5)
+click('feel', 'Comfortable')
+click('set', 0)
+assert(w.access.session().rest > 0)
+click('done')
+assert.equal(w.access.current().id, 'chest')
+click('prev')
+assert.equal(w.access.current().done, true)
+click('guide')
+assert($('#sheet').textContent.includes('Quads'))
+click('close')
+mount(read())
+assert.equal(w.access.session().running, ts)
+assert.equal(w.access.current().sets[0].w, 17.5)
+click('timer')
+click('finish')
+click('end')
+assert.equal(w.access.active(), undefined)
 w.access.selectDay('2026-12-24')
-assert.equal(w.access.current().sets[0].w,17.5)
-input('w','20');click('feel','Challenging');click('done')
+assert.equal(w.access.current().sets[0].w, 17.5)
+input('w', '20')
+click('feel', 'Challenging')
+click('done')
 w.access.selectDay('2026-12-28')
-assert.equal(w.access.current().sets[0].w,20)
+assert.equal(w.access.current().sets[0].w, 20)
 assert($('.hint').textContent.includes('17.5'))
-click('plan');click('history')
+click('plan')
+click('history')
 assert($('main').textContent.includes('17.5'))
 assert(w.access.valid(JSON.parse(read())))
 w.access.selectDay('2026-12-28')
-for(let i=0;i<11;i++){click('guide');click('close');click('done')}
-assert.equal(w.access.session().index,11)
-click('prev');assert.equal(w.access.current().id,'bird')
+for (let i = 0; i < 11; i++) {
+  click('guide')
+  click('close')
+  click('done')
+}
+assert.equal(w.access.session().index, 11)
+click('prev')
+assert.equal(w.access.current().id, 'bird')
 mount()
 w.access.selectDay(today)
-let card=$('#card')
-function swipe(start,end){
- let el=$('#card'),ev={isPrimary:true,button:0,clientX:start,clientY:55,target:$('.hero'),pointerId:1}
- el.onpointerdown(ev)
- el.onpointerup({...ev,clientX:end})
+let card = $('#card')
+function swipe(start, end) {
+  let el = $('#card'),
+    ev = { isPrimary: true, button: 0, clientX: start, clientY: 55, target: $('.hero'), pointerId: 1 }
+  el.onpointerdown(ev)
+  el.onpointerup({ ...ev, clientX: end })
 }
-swipe(100,300);assert.equal(w.access.current().id,'chest')
-swipe(300,100);assert.equal(w.access.current().id,'leg')
+swipe(100, 300)
+assert.equal(w.access.current().id, 'chest')
+swipe(300, 100)
+assert.equal(w.access.current().id, 'leg')
 console.log('All workout, clock, swap, restore, navigation and history checks passed.')
+w.close()
+
+mount(null, false)
+w.access.selectDay(today)
+assert.equal(w.access.session().items.length, 0)
+assert.equal($('[data-act=plan]'), null)
+click('add')
+function search(term) {
+  const field = $('#find')
+  field.value = term
+  field.dispatchEvent(new w.Event('input'))
+}
+search('torso rotation')
+click('pick', 'rotary')
+click('star', 'rotary')
+search('hammer strength pull up')
+click('pick', 'assistPull')
+click('pick', 'isoPull')
+click('filter', 'Selected')
+assert.equal(w.document.querySelectorAll('.match').length, 3)
+click('commitPicks')
+assert.equal(w.access.current().id, 'rotary')
+assert.match($('.labels').textContent, /Reps \/ side/)
+input('w', '15')
+click('info', 0)
+$('#kind').value = 'Warm-up'
+$('#info-rpe').value = '7.5'
+$('#info-rir').value = '2'
+click('saveInfo', 0)
+click('note')
+$('#note').value = 'Pad 3'
+$('#seconds').value = '45'
+click('savenote')
+click('set', 0)
+assert.ok(w.access.session().rest - Date.now() > 43000)
+click('done')
+assert.equal(w.access.current().load, 'Assistance')
+click('unit')
+input('w', '45')
+click('done')
+assert.equal(w.access.current().load, 'Per side')
+click('add')
+click('custom')
+$('#customName').value = '<b>My gym press</b>'
+click('makeCustom')
+click('commitPicks')
+assert.equal(w.access.session().items.length, 4)
+click('list')
+click('moveUp', 3)
+click('jump', 2)
+assert.equal($('h2 button').textContent, '<b>My gym press</b>')
+assert.equal($('h2 button b'), null)
+click('saveTemplate')
+$('#templateName').value = 'Pull'
+click('storeTemplate')
+click('finish')
+click('end')
+assert.match($('main').textContent, /RPE 7.5 · RIR 2/)
+assert.match($('main').textContent, /45 lb assistance/)
+const saved = read()
+assert(w.access.valid(JSON.parse(saved)))
+const bad = JSON.parse(saved)
+delete bad.custom
+assert(!w.access.valid(bad))
+mount(saved, false)
+w.access.selectDay(tom)
+assert.equal(w.access.session().items.length, 0)
+click('apply')
+assert.equal(w.access.session().items.length, 4)
+assert.equal(w.access.current().restSeconds, 45)
+assert.equal(w.access.current().sets[0].w, 15)
+assert.equal(w.access.current().sets[0].kind, 'Warm-up')
+assert.equal(w.access.current().sets[0].rpe, undefined)
+assert.equal(w.access.current().sets[0].done, false)
+click('add')
+click('filter', 'Favorites')
+click('pick', 'rotary')
+click('commitPicks')
+assert.equal(w.access.session().items.length, 5)
+w.workouts.replace(w.workouts.blank(), true)
+click('add')
+search('my gym press')
+assert.equal($('.match'), null)
+click('close')
+click('add')
+click('pick', 'bike')
+click('commitPicks')
+click('info', 0)
+$('#info-distance').value = '4.5'
+$('#distanceUnit').value = 'mi'
+click('saveInfo', 0)
+click('done')
+assert(w.access.valid(JSON.parse(read())))
+assert.equal(w.access.session().items[0].sets[0].distance, 4.5)
+console.log(
+  'Freestyle, custom exercise, machine loads, set details, template replay and account isolation passed.',
+)
 w.close()

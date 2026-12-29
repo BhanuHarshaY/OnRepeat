@@ -30,4 +30,3 @@ const plans={
  custom:['Open session','Your own routine',[]]
 }
 const week=['strength','cardio','recovery','strength','rest','cardio','rest']
-function photo(id,n=0){return 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/'+moves[id][1]+'/'+n+'.jpg'}
