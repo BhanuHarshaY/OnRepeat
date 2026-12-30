@@ -4,13 +4,12 @@ document.addEventListener(
   (event) => {
     if (event.target.matches?.('.visual img')) event.target.classList.add('loaded')
   },
-  true,
+  { capture: true, signal },
 )
-// Keep the original log key so existing installations retain their workouts.
 const $ = (s) => document.querySelector(s),
   app = $('#app'),
-  sheet = $('#sheet'),
-  key = 'cadence-v1'
+  sheet = $('#sheet')
+const valid = validator(library)
 const pad = (n) => String(n).padStart(2, '0'),
   ymd = (d) => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
 const nowDay = () => ymd(new Date()),
@@ -36,11 +35,6 @@ const clock = (ms) => {
 const blank = () => ({ days: {}, plans: {}, unit: 'kg', auto: true, updated: 0 })
 let db = blank(),
   storageOK = true
-try {
-  db = JSON.parse(localStorage.getItem(key)) || db
-} catch {
-  storageOK = false
-}
 prepareLog(db)
 let day = Object.keys(db.days).find((d) => db.days[d].running) || nowDay(),
   page = 'today',
@@ -52,17 +46,28 @@ const feelings = ['Easy', 'Comfortable', 'Challenging', 'Too heavy']
 let wake
 async function awake() {
   try {
-    if (active() && document.visibilityState === 'visible' && !wake && navigator.wakeLock) {
+    if (
+      !signal.aborted &&
+      active() &&
+      document.visibilityState === 'visible' &&
+      !wake &&
+      navigator.wakeLock
+    ) {
       wake = await navigator.wakeLock.request('screen')
+      if (signal.aborted) {
+        await wake.release()
+        return
+      }
       wake.addEventListener('release', () => (wake = null))
     }
-    if (!active() && wake) {
+    if ((!active() || signal.aborted) && wake) {
       await wake.release()
       wake = null
     }
   } catch {}
 }
 function notify(text) {
+  if (signal.aborted) return
   let el = $('#toast')
   el.textContent = text
   el.classList.add('show')
@@ -70,20 +75,10 @@ function notify(text) {
   msgTimer = setTimeout(() => el.classList.remove('show'), 2900)
 }
 function save() {
+  if (signal.aborted) return
   db.updated = Date.now()
-  if (window.account?.signedIn) {
-    storageOK = window.account.record(snapshot(db))
-    if (!storageOK) notify('Device storage is full. Export your workout.')
-    return
-  }
-  try {
-    localStorage.setItem(key, JSON.stringify(db))
-    storageOK = true
-  } catch {
-    storageOK = false
-    notify('Storage unavailable. Export before closing this page.')
-  }
-  if (window.onWorkoutSave) window.onWorkoutSave()
+  storageOK = account.record(snapshot(db))
+  if (!storageOK) notify('Device storage is full. Export your workout.')
 }
 const routine = (d) =>
   db.days[d]?.type || (guided() ? db.plans[d] || week[(asDate(d).getDay() + 6) % 7] : 'custom')
@@ -220,7 +215,7 @@ function workout() {
        : `
  <div class="workspace">
  <aside><div class="line"><h3>Exercises <span>${done}/${s.items.length}</span></h3>${button('list', 'Edit order', 'blue')}</div>
- <div class="track"><div style="width:${(done * 100) / (s.items.length || 1)}%"></div></div>${list(s)}${button('saveTemplate', 'Save as template', 'add')}
+ <progress class="track" aria-label="Workout completion" max="${s.items.length || 1}" value="${done}"></progress>${list(s)}${button('saveTemplate', 'Save as template', 'add')}
  ${s.type === 'strength' ? '<p class="tip">Warm up at your own pace. Start the session timer whenever you’re ready.</p>' : ''}</aside>
  <div class="deck">
  <div class="mobileline">${button('list', icon('list', 18) + 'Exercises · ' + done + '/' + s.items.length)}${button('add', icon('plus', 16) + 'Add exercise')}</div>
@@ -284,14 +279,16 @@ function logPage() {
  }</div>`
 }
 function render() {
-  app.innerHTML = `<header><div class="bar">${button('today', '<img src="mark.svg" alt="">OnRepeat', 'brand')}${nav()}<div class="line accounttools">${window.account ? button('account', window.account.signedIn ? '<span id="header-status">' + esc(window.account.status) + '</span>' : 'Sign in', 'blue') : ''}${ico('settings', 'settings', 'Settings and backup')}</div></div></header>
+  if (signal.aborted) return
+  app.innerHTML = `<header><div class="bar">${button('today', '<img src="mark.svg" alt="">OnRepeat', 'brand')}${nav()}<div class="line accounttools">${account ? button('account', account.signedIn ? '<span id="header-status">' + esc(account.status) + '</span>' : 'Sign in', 'blue') : ''}${ico('settings', 'settings', 'Settings and backup')}</div></div></header>
  <main>${!storageOK ? '<p class="error">Storage is unavailable. Export your session before closing.</p>' : ''}${active() && day !== active() ? button('date', 'Return to running session · ' + fmt(active()), 'add', '', active()) : ''}${page === 'home' ? dashboard() : page === 'today' ? workout() : page === 'plan' ? plan() : logPage()}</main>`
   tick()
   bindSwipe()
+  account.images(app)
 }
 function tick() {
   const s = db.days[day]
-  if (!s) return
+  if (!s || signal.aborted) return
   if ($('#clock')) $('#clock').textContent = clock(duration(s))
   const bar = $('#restbar')
   if (bar) {
@@ -312,12 +309,14 @@ function tick() {
     }
   }
 }
-setInterval(tick, 500)
+const ticker = setInterval(tick, 500)
 function modal(title, html, mode = '') {
+  if (signal.aborted) return
   view = mode
   sheet.innerHTML = '<div class="line"><h2>' + title + '</h2>' + ico('close', 'x', 'Close') + '</div>' + html
   if (!sheet.open) sheet.showModal()
   sheet.scrollTop = 0
+  account.images(sheet)
 }
 function closeSheet() {
   sheet.close()
@@ -413,11 +412,10 @@ function settings() {
     `<h3>Default weight</h3><div class="feel">${['kg', 'lb'].map((u) => button('default', u, u === db.unit ? 'picked' : '', '', u)).join('')}</div>
  <p>Logged exercises keep their own unit. Tap the weight heading on a card to change it.</p>
  ${button('auto', 'Automatic rest timer <b>' + (db.auto ? 'On' : 'Off') + '</b>', 'option')}
- ${window.account ? button('account', 'Account &amp; sync <small id="account-status">' + esc(window.account.status) + '</small>', 'option') : ''}
- <h3>Workout data</h3><p id="storage">${window.account?.signedIn ? 'Account log cached on this device. Sign out to access your separate device log and its encrypted backups.' : window.cloud ? 'Local copy saved on this device.' : 'Stored in this browser on this device. Export a backup before clearing site data or changing devices.'}</p>
- ${window.cloud && !window.account?.signedIn ? button('sync', 'Encrypted device backup', 'option') : ''}
+ ${account ? button('account', 'Account &amp; sync <small id="account-status">' + esc(account.status) + '</small>', 'option') : ''}
+ <h3>Workout data</h3><p>Workouts sync to your account. Exported files contain your private notes and history. Keep them on a device you trust.</p>
  ${button('export', 'Export backup' + icon('download'), 'option')}${button('import', 'Restore backup' + icon('next'), 'option')}
- <h3>About OnRepeat</h3><p>Exercise data from <a target="_blank" rel="noreferrer" href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a>. <a href="CREDITS.md" target="_blank" rel="noreferrer">Image credits and licenses</a>. Machines may vary. Stop if a movement hurts or you feel unwell.</p>`,
+ <h3>About OnRepeat</h3><p>Exercise data from <a target="_blank" rel="noreferrer" href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a>. <a href="https://github.com/BhanuHarshaY/OnRepeat/blob/main/library/CREDITS.md" target="_blank" rel="noreferrer">Image credits and licenses</a>. Machines may vary. Stop if a movement hurts or you feel unwell.</p>`,
   )
 }
 function pause(s) {
@@ -619,10 +617,7 @@ function handle(action, v) {
       page = 'today'
       break
     case 'account':
-      return window.account?.show()
-    case 'sync':
-      if (!window.account?.signedIn) window.syncUI?.()
-      return
+      return account?.show()
     default:
       return
   }
@@ -630,67 +625,23 @@ function handle(action, v) {
   render()
 }
 let pending
-function valid(data) {
-  const dateKey = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && ymd(asDate(d)) === d
-  const num = (x) => Number.isFinite(x) && x >= 0
-  const unit = (u) => ['kg', 'lb'].includes(u)
-  const val = (x) => x === '' || (num(x) && x <= 9999)
-  return (
-    data &&
-    validLibrary(data) &&
-    num(data.updated) &&
-    unit(data.unit) &&
-    typeof data.auto === 'boolean' &&
-    data.days &&
-    data.plans &&
-    typeof data.days === 'object' &&
-    typeof data.plans === 'object' &&
-    !Array.isArray(data.days) &&
-    !Array.isArray(data.plans) &&
-    Object.entries(data.plans).every(
-      ([d, p]) => dateKey(d) && typeof p === 'string' && Object.hasOwn(plans, p),
-    ) &&
-    Object.entries(data.days).every(
-      ([d, s]) =>
-        dateKey(d) &&
-        typeof s.type === 'string' &&
-        Object.hasOwn(plans, s.type) &&
-        [s.elapsed, s.running, s.rest, s.finished].every(num) &&
-        Number.isInteger(s.index) &&
-        s.index >= 0 &&
-        s.index <= s.items.length &&
-        Array.isArray(s.items) &&
-        s.items.every(
-          (e) =>
-            unit(e.unit) &&
-            (e.note == null || typeof e.note === 'string') &&
-            (!e.feel || feelings.includes(e.feel)) &&
-            Array.isArray(e.sets) &&
-            e.sets.length &&
-            e.sets.every((x) => val(x.w) && val(x.r)),
-        ),
-    )
-  )
-}
 $('#upload').onchange = async (ev) => {
   try {
-    const owner = window.account?.owner
+    const owner = account?.owner
     const file = ev.target.files[0]
     if (!file) return
     if (file.size > 5000000) throw Error()
     const data = JSON.parse(await file.text())
-    if (owner !== window.account?.owner) return
+    if (signal.aborted || owner !== account?.owner) return
     if (!valid(data)) throw Error()
     pending = data
     modal(
       'Restore backup?',
-      '<p>This replaces ' +
-        (window.account?.signedIn ? 'your account log on all synced devices' : 'the log on this device') +
-        ' with ' +
+      '<p>This replaces your account log on all synced devices with ' +
         Object.keys(data.days).length +
         ' days from your file. Export first to keep a copy.</p>' +
         button('export', 'Export current log', 'add') +
-        button('restore', 'Replace local log', 'primary'),
+        button('restore', 'Replace account log', 'primary'),
     )
   } catch {
     modal('Invalid backup', '<p>Select an unmodified OnRepeat JSON backup.</p>')
@@ -698,44 +649,56 @@ $('#upload').onchange = async (ev) => {
   ev.target.value = ''
 }
 let blockClick = 0
-document.addEventListener('click', (ev) => {
-  const b = ev.target.closest('[data-act]')
-  if (!b || Date.now() < blockClick) return
-  handle(b.dataset.act, b.dataset.v || '')
-})
-document.addEventListener('input', (ev) => {
-  const t = ev.target,
-    field = t.dataset.field
-  if (!field) return
-  const e = current(),
-    i = Number(t.dataset.i),
-    x = e.sets[i],
-    decimal = field === 'w' || measure(e) === 'min'
-  const raw = t.value.replace(',', '.')
-  if (!(decimal ? /^\d{0,4}(\.\d{0,2})?$/ : /^\d{0,4}$/).test(raw)) {
-    t.value = x[field]
-    return
-  }
-  x[field] = raw === '' || raw === '.' ? '' : Number(raw)
-  if (field === 'w' && i === 0)
-    e.sets.slice(1).forEach((item, n) => {
-      if (!item.done && !item.manual) {
-        item.w = x.w
-        document.querySelector('[data-field=w][data-i="' + (n + 1) + '"]').value = x.w
-      }
-    })
-  if (field === 'w') x.manual = true
-  e.edited = true
-  if (x.done && !checked(e, x)) {
-    x.done = false
-    e.done = false
-    t.closest('.set').classList.remove('marked')
-  }
-  save()
-})
-document.addEventListener('focusin', (ev) => {
-  if (ev.target.dataset.field) ev.target.select()
-})
+document.addEventListener(
+  'click',
+  (ev) => {
+    const b = ev.target.closest('[data-act]')
+    if (!b || (!sheet.contains(b) && !app.contains(b)) || Date.now() < blockClick) return
+    handle(b.dataset.act, b.dataset.v || '')
+  },
+  { signal },
+)
+document.addEventListener(
+  'input',
+  (ev) => {
+    const t = ev.target,
+      field = t.dataset.field
+    if (!['r', 'w'].includes(field)) return
+    const e = current(),
+      i = Number(t.dataset.i),
+      x = e.sets[i],
+      decimal = field === 'w' || measure(e) === 'min'
+    const raw = t.value.replace(',', '.')
+    if (!(decimal ? /^\d{0,4}(\.\d{0,2})?$/ : /^\d{0,4}$/).test(raw)) {
+      t.value = x[field]
+      return
+    }
+    x[field] = raw === '' || raw === '.' ? '' : Number(raw)
+    if (field === 'w' && i === 0)
+      e.sets.slice(1).forEach((item, n) => {
+        if (!item.done && !item.manual) {
+          item.w = x.w
+          document.querySelector('[data-field=w][data-i="' + (n + 1) + '"]').value = x.w
+        }
+      })
+    if (field === 'w') x.manual = true
+    e.edited = true
+    if (x.done && !checked(e, x)) {
+      x.done = false
+      e.done = false
+      t.closest('.set').classList.remove('marked')
+    }
+    save()
+  },
+  { signal },
+)
+document.addEventListener(
+  'focusin',
+  (ev) => {
+    if (ev.target.dataset.field) ev.target.select()
+  },
+  { signal },
+)
 function bindSwipe() {
   const card = $('#card')
   if (!card) return
@@ -779,22 +742,17 @@ function bindSwipe() {
       handle(dx > 0 ? 'done' : 'prev')
   }
 }
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
-    tick()
-    awake()
-  }
-})
-window.addEventListener('storage', (ev) => {
-  if (!window.account?.signedIn && ev.key === key && ev.newValue) {
-    let newer = JSON.parse(ev.newValue)
-    if (newer.updated >= db.updated && valid(newer)) {
-      db = prepareLog(newer)
-      render()
+document.addEventListener(
+  'visibilitychange',
+  () => {
+    if (!document.hidden) {
+      tick()
+      awake()
     }
-  }
-})
-window.workouts = {
+  },
+  { signal },
+)
+const ui = {
   blank,
   esc,
   render,
@@ -818,11 +776,6 @@ window.workouts = {
   get accountOpen() {
     return sheet.open && view === 'account'
   },
-  guest() {
-    const data = JSON.parse(localStorage.getItem(key)) || blank()
-    if (!valid(data)) throw Error('Invalid local data')
-    return snapshot(data)
-  },
   export() {
     handle('export')
   },
@@ -845,7 +798,20 @@ window.workouts = {
     awake()
   },
 }
-render()
-awake()
-if ('serviceWorker' in navigator && location.protocol === 'https:')
-  navigator.serviceWorker.register('./sw.js').catch(() => notify('Offline mode unavailable'))
+signal.addEventListener(
+  'abort',
+  () => {
+    clearInterval(ticker)
+    clearTimeout(msgTimer)
+    closeSheet()
+    $('#upload').onchange = null
+    $('#upload').value = ''
+    $('#toast').replaceChildren()
+    $('#toast').classList.remove('show')
+    app.replaceChildren()
+    pending = picker = templateDraft = pendingItems = null
+    db = blank()
+    wake?.release().catch(() => {})
+  },
+  { once: true },
+)

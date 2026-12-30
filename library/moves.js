@@ -30,3 +30,4 @@ const plans={
  custom:['Open session','Your own routine',[]]
 }
 const week=['strength','cardio','recovery','strength','rest','cardio','rest']
+module.exports = {moves,plans,week}

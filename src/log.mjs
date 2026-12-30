@@ -60,35 +60,6 @@ export function merge(base, local, remote, choice) {
   return { result, conflicts }
 }
 
-export function importMissing(account, guest) {
-  const result = structuredClone(account),
-    added = [],
-    skipped = []
-  for (const d of dates(guest)) {
-    if (account.days[d] || account.plans[d]) {
-      if (!equal(at(guest, d), at(account, d))) skipped.push(d)
-      continue
-    }
-    copyDate(result, guest, d)
-    added.push(d)
-  }
-  for (const group of collections) {
-    let imported = false
-    for (const [id, value] of Object.entries(guest[group] || {})) {
-      if (Object.hasOwn(result[group] || {}, id)) continue
-      result[group] ??= {}
-      result[group][id] = structuredClone(value)
-      imported = true
-    }
-    if (imported) added.push(group)
-  }
-  if (!account.updated) {
-    result.unit = guest.unit
-    result.auto = guest.auto
-  }
-  return { result, added, skipped }
-}
-
 // The database increments revision. An insert race or zero updated rows means fetch and merge.
 export function repository(client, id) {
   const table = () => client.from('onrepeat_logs')

@@ -16,20 +16,33 @@ function mount(log, guided = true) {
   }
   w.scrollTo = () => {}
   w.structuredClone = structuredClone
-  if (guided) w.account = { guided: true }
-  if (log) w.localStorage.setItem('cadence-v1', log)
+  const { workoutSource } = require('../src/build.cjs')
+  w.validator = require('../src/validation.mjs').validator
+  w.library = structuredClone(require('../library'))
+  w.ctx = {
+    guided,
+    signedIn: true,
+    images() {},
+    status: 'Synced',
+    record(data) {
+      w.sessionStorage.setItem('log', JSON.stringify(data))
+      return true
+    },
+  }
   w.eval(
-    ['moves.js', 'catalog.js', 'exercises.js', 'demos.js', 'art.js', 'training.js', 'config.js', 'app.js']
-      .map(data)
-      .join(';\n') + ';window.access={session,current,valid,handle,selectDay,db,active,previous}',
+    workoutSource('window.access={session,current,valid,handle,selectDay,db,active,previous}') +
+      ';window.workouts=mountWorkout(library,ctx,new AbortController().signal)',
   )
+  const initial = log ? JSON.parse(log) : w.workouts.blank()
+  assert(w.workouts.valid(initial))
+  w.workouts.replace(initial, true)
   $ = (s) => w.document.querySelector(s)
   click = (a, val) => {
     const elem = $('[data-act="' + a + '"]' + (val === undefined ? '' : '[data-v="' + val + '"]'))
     assert(elem, 'missing ' + a)
     elem.click()
   }
-  read = () => w.localStorage.getItem('cadence-v1')
+  read = () => w.sessionStorage.getItem('log')
 }
 function input(f, v, i = 0) {
   let t = $('[data-field=' + f + '][data-i="' + i + '"]')
@@ -173,6 +186,21 @@ assert(w.access.valid(JSON.parse(saved)))
 const bad = JSON.parse(saved)
 delete bad.custom
 assert(!w.access.valid(bad))
+for (const [field, value] of [
+  ['kind', 'invalid value'],
+  ['r', 'ten'],
+  ['w', -10],
+  ['done', 'yes'],
+  ['unknown', true],
+]) {
+  const copy = JSON.parse(saved)
+  copy.days[today].items[0].sets[0][field] = value
+  assert.equal(w.access.valid(copy), false, field)
+}
+const invalid = JSON.parse(saved)
+invalid.days[today].items[0].id = 'constructor'
+assert.equal(w.access.valid(invalid), false)
+
 mount(saved, false)
 w.access.selectDay(tom)
 assert.equal(w.access.session().items.length, 0)

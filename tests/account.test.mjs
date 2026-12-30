@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { buildSync } from 'esbuild'
+import library from '../library/index.js'
 import { JSDOM } from 'jsdom'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,15 +24,12 @@ test('refuses to bundle server credentials', () => {
     /publishable key/,
   )
 })
-test('built app uses Supabase SDK for email, explicit import, sync and sign-out with simulated HTTP', async (t) => {
-  const js = buildSync({
-    entryPoints: ['src/account.mjs'],
-    write: false,
-    bundle: true,
-    minify: true,
-    platform: 'browser',
-    define: { PROJECT_URL: JSON.stringify(url), PUBLIC_KEY: '"sb_publishable_test"' },
-  }).outputFiles[0].text
+test('signed-out users see only authentication, verified members sync and log out', async (t) => {
+  const js = bundle({
+    SUPABASE_URL: url,
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    ONREPEAT_GOOGLE_ENABLED: 'true',
+  })
   const { window: w } = new JSDOM(file('index.html'), {
     url: 'https://example.org/',
     runScripts: 'outside-only',
@@ -60,13 +57,21 @@ test('built app uses Supabase SDK for email, explicit import, sync and sign-out 
     Response,
     fetch: mock,
     AbortSignal,
-    AbortController,
   })
   Object.defineProperty(w, 'crypto', { value: globalThis.crypto })
   w.localStorage.setItem('cadence-v1', JSON.stringify(guest))
   const calls = []
-  let row = null
+  let row = null,
+    authorised = false,
+    guided = false
+  let verified = 0
   async function mock(target, opts) {
+    if (target === '/api/workspace' || target === '/api/workspace?check=1') {
+      verified++
+      if (!authorised || opts.headers.Authorization !== 'Bearer sample')
+        return new Response(null, { status: 401 })
+      return response({ member: { ...user, guided, expires: Math.floor(Date.now() / 1000) + 3600 }, library })
+    }
     const dest = new URL(target)
     assert.equal(dest.origin, url)
     const method = opts.method || 'GET'
@@ -81,6 +86,8 @@ test('built app uses Supabase SDK for email, explicit import, sync and sign-out 
         assert.equal(data.email, user.email)
         return response({})
       case '/auth/v1/token':
+        authorised = true
+        guided = true
         assert.equal(dest.searchParams.get('grant_type'), 'password')
         assert.equal(data.password, 'test-password')
         return response({
@@ -94,6 +101,7 @@ test('built app uses Supabase SDK for email, explicit import, sync and sign-out 
         assert.equal(data.email, user.email)
         return response({})
       case '/auth/v1/verify':
+        authorised = true
         return response({
           access_token: 'sample',
           refresh_token: 'fixture',
@@ -102,6 +110,7 @@ test('built app uses Supabase SDK for email, explicit import, sync and sign-out 
           user,
         })
       case '/auth/v1/logout':
+        authorised = false
         return response({})
       case '/rest/v1/onrepeat_logs':
         if (method === 'GET')
@@ -120,73 +129,64 @@ test('built app uses Supabase SDK for email, explicit import, sync and sign-out 
         throw Error(dest.pathname)
     }
   }
-  w.eval(
-    [
-      'moves.js',
-      'catalog.js',
-      'exercises.js',
-      'demos.js',
-      'art.js',
-      'training.js',
-      'config.js',
-      'app.js',
-      'sync.js',
-    ]
-      .map((f) => (f === 'config.js' ? 'window.cloud=true;window.bundled=[]' : file(f)))
-      .join(';\n'),
-  )
   w.eval(js)
-  await wait(30)
-  click('[data-act=settings]')
-  click('[data-act=account]')
+  await until(() => $('#account-form'))
+  assert.equal(verified, 0)
+  assert.equal($('#app').childElementCount, 0)
+  assert.equal($('[data-act=settings]'), null)
+  assert.equal($('#gate').hidden, false)
   assert.ok($('#google'))
   click('#signup')
   $('input[name=email]').value = user.email
   $('input[name=password]').value = 'test-password'
-  click('#account-form button')
+  click('#account-form [type=submit]')
   await until(() => $('#account-message')?.textContent.includes('Check your inbox'))
   assert.ok(calls.includes('POST /auth/v1/signup'))
   click('#login')
   click('#forgot')
-  click('#account-form button')
+  click('#account-form [type=submit]')
   await until(() => $('#account-message')?.textContent.includes('Check your inbox'))
   assert.ok(calls.includes('POST /auth/v1/recover'))
   click('#login')
   click('#link')
   $('input[name=email]').value = user.email
-  click('#account-form button')
+  click('#account-form [type=submit]')
   await until(() => $('#account-message')?.textContent.includes('Check your inbox'))
   click('#code-entry')
   $('input[name=token]').value = '123456'
-  click('#account-form button')
-  await until(() => w.account.signedIn && w.account.status === 'Synced')
-  assert.equal(w.account.guided, false)
+  click('#account-form [type=submit]')
+  await until(() => $('#header-status')?.textContent === 'Synced')
+  assert.ok(verified > 0)
+  assert.equal($('#gate').hidden, true)
+  assert.equal($('[data-act=plan]'), null)
   assert.equal(row, null)
-  click('#import-device')
-  click('#sync-now')
-  await until(() => row?.revision === 1)
-  assert.deepEqual(row.log.plans, guest.plans)
-  click('[data-act=close]')
   click('[data-act=settings]')
   assert.equal($('[data-act=sync]'), null)
   click('[data-act=auto]')
   click('[data-act=account]')
+  assert.equal($('#import-device'), null)
   click('#sync-now')
-  await until(() => row.revision === 2)
+  await until(() => row?.revision === 1)
   assert.equal(row.log.auto, false)
+  assert.deepEqual(row.log.plans, {})
   assert.deepEqual(JSON.parse(w.localStorage.getItem('cadence-v1')), guest)
   click('#logout')
-  await until(() => !w.account.signedIn)
-  click('[data-act=settings]')
-  assert.ok($('[data-act=sync]'))
-  assert.match($('[data-act=auto]').textContent, /On/)
+  await until(() => $('#account-form'))
+  assert.equal($('#app').childElementCount, 0)
+  assert.equal($('#sheet').textContent, '')
+  assert.equal(w.sessionStorage.getItem('onrepeat:tab:' + url + ':' + user.id), null)
   assert.ok(calls.includes('POST /auth/v1/logout'))
-  assert.equal(w.localStorage.getItem('onrepeat:account:' + url + ':' + user.id), null)
-  click('[data-act=account]')
   $('input[name=email]').value = user.email
   $('input[name=password]').value = 'test-password'
-  click('#account-form button')
-  await until(() => w.account.signedIn && w.account.status === 'Synced')
-  assert.equal(w.account.guided, true)
+  click('#account-form [type=submit]')
+  await until(() => $('#header-status')?.textContent === 'Synced')
   assert.ok($('[data-act=plan]'))
+  click('[data-act=settings]')
+  assert.match($('[data-act=auto]').textContent, /Off/)
+  // A revoked session locks the page before any new data is shown.
+  authorised = false
+  w.dispatchEvent(new w.Event('online'))
+  await until(() => $('#account-form'))
+  assert.equal($('#app').textContent, '')
+  assert.equal($('nav'), null)
 })

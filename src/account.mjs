@@ -1,64 +1,108 @@
 import { createClient } from '@supabase/supabase-js'
 import { repository } from './log.mjs'
 import { openReplica } from './replica.mjs'
+import { validator } from './validation.mjs'
 
-const ui = window.workouts
 const $ = (s) => document.querySelector(s)
-let user = null,
-  replica = null,
-  status = 'Sign in',
-  client = null,
-  started = false
-const home = () => location.origin + '/'
-function statusChanged(value) {
-  const changed = status !== value
-  status = value
-  for (const el of document.querySelectorAll('#account-status,#sync-state,#header-status'))
-    el.textContent = value
-  if (changed && ui.accountOpen && user && (value === 'Synced' || value === 'Review changes')) profile()
-  if (changed && value === 'Review changes') ui.notify('Sync paused. Review changes in Settings.')
+const home = location.origin + '/'
+let active = null,
+  authVersion = 0,
+  deadline,
+  sessionToken = null,
+  recovering = false
+let client
+function lock(clear = false) {
+  clearTimeout(deadline)
+  const old = active
+  active = null
+  sessionToken = null
+  old?.replica?.stop(clear)
+  old?.controller.abort()
+  $('#app').hidden = true
+  $('#app').replaceChildren()
+  $('#gate').hidden = false
+  if ($('#sheet').open) $('#sheet').close()
+  $('#sheet').replaceChildren()
+  document.title = 'Sign in · OnRepeat'
 }
-function show(mode = 'login', address = '') {
-  if (!client) return
-  if (user && mode !== 'recover') return profile()
-  const labels = {
-    login: 'Sign in',
-    signup: 'Create account',
-    forgot: 'Send reset link',
-    recover: 'Save new password',
-    link: 'Send sign-in link',
-    code: 'Verify code',
+function waiting(message, retry = false) {
+  $('#access').innerHTML =
+    '<h1 id="auth-title">OnRepeat</h1><p role="status"></p>' +
+    (retry
+      ? '<button id="retry" class="primary">Try again</button><div class="altrow"><button id="leave" class="textlink">Sign out</button></div>'
+      : '')
+  $('#access p').textContent = message
+  if (retry) {
+    $('#retry').onclick = () => location.reload()
+    $('#leave').onclick = () => logout()
   }
-  const password = ['login', 'signup', 'recover'].includes(mode)
-  ui.modal(
-    mode === 'login' ? 'Sign in to OnRepeat' : labels[mode],
-    `
-    ${['login', 'signup'].includes(mode) ? '<button id="google" class="secondary">Continue with Google</button><div class="divider">or use email</div>' : ''}
-    <form id="account-form">
-      ${mode === 'recover' ? '' : `<label>Email<input name="email" type="email" value="${ui.esc(address)}" autocomplete="email" placeholder="you@example.com" maxlength="254" required></label>`}
-      ${password ? `<label>${mode === 'recover' ? 'New password' : 'Password'}<input name="password" type="password" autocomplete="${mode === 'login' ? 'current' : 'new'}-password" ${mode === 'login' ? '' : 'minlength="8" placeholder="At least 8 characters"'} required></label>` : ''}
-      ${mode === 'code' ? '<label>Email code<input name="token" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,10}"></label>' : ''}
-      <button class="primary" type="submit">${labels[mode]}</button>
-    </form>
-    <p id="account-message" role="status"></p>
-    ${mode === 'login' ? '<button id="signup" class="option blue">Create an account</button><button id="forgot" class="option">Forgot password?</button><button id="link" class="option">Use a sign-in link or email code</button>' : ''}
-    ${mode === 'link' ? '<button id="code-entry" class="option">Enter an email code</button>' : ''}
-    ${mode !== 'recover' && mode !== 'login' ? '<button id="login" class="add">Back to sign in</button>' : ''}`,
-    mode === 'recover' ? 'recovery' : 'account',
-  )
+}
+function privacy() {
+  const sheet = $('#sheet')
+  sheet.innerHTML = `<h2>Privacy on OnRepeat</h2>
+ <p>Your email identifies your account. Your workout history, templates, preferences and exercise notes sync to Supabase. Other members can’t browse your log.</p>
+ <p>The site runs on Vercel. The operator and authorized infrastructure administrators can access stored data. Avoid entering medical details in exercise notes.</p>
+ <p>Your browser saves your sign-in session and keeps a temporary workout copy for this tab. Wait for sync and sign out before leaving a shared device. Any files you export stay on your device.</p>
+ <button id="privacy-close" class="primary">Close</button>`
+  $('#privacy-close').onclick = () => sheet.close()
+  sheet.showModal()
+}
+$('#privacy').onclick = privacy
+const googleMark = `<svg width="19" height="19" aria-hidden="true" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.09-1.92 3.27-4.75 3.27-8.1Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.99.66-2.25 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88Z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.57 10.57 0 0 0 12 1a11 11 0 0 0-9.82 6.06L5.84 9.9C6.71 7.3 9.14 5.38 12 5.38Z"/></svg>`
+const eye = `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12C7 3 17 3 22 12 17 21 7 21 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>`
+const link = (id, label) => `<button type="button" id="${id}" class="textlink">${label}</button>`
+function show(mode = 'login', address = '', notice = '') {
+  const login = mode === 'login',
+    signup = mode === 'signup',
+    recovery = mode === 'recover'
+  const password = login || signup || recovery
+  const [title, caption, label] = {
+    login: ['Welcome back', 'Sign in to your training log.', 'Sign in'],
+    signup: ['Create your account', 'Start a private log for your workouts.', 'Create account'],
+    forgot: ['Reset your password', 'Enter your email to request a reset link.', 'Send reset link'],
+    recover: ['Set a new password', 'Choose a password you don’t use elsewhere.', 'Save password'],
+    link: ['Email sign-in', 'We’ll send a sign-in link to your email.', 'Send sign-in link'],
+    code: ['Enter your code', 'Use the code from your sign-in email.', 'Verify code'],
+  }[mode]
+  document.title = label + ' · OnRepeat'
+  $('#access').innerHTML = `<h1 id="auth-title">${title}</h1><p>${caption}</p>
+ ${(login || signup) && GOOGLE_ENABLED ? '<button class="secondary" id="google">' + googleMark + 'Continue with Google</button><div class="divider">or</div>' : ''}
+ <form id="account-form" method="post">
+ ${recovery ? '' : '<label>Email<input type="email" autocomplete="email" name="email" required maxlength="254" placeholder="you@example.com"></label>'}
+ ${
+   password
+     ? `<div class="passline"><label for="password">${recovery ? 'New password' : 'Password'}</label>${login ? link('forgot', 'Forgot password?') : ''}</div>
+ <div class="passwordwrap"><input type="password" name="password" id="password" required maxlength="128" ${login ? 'autocomplete="current-password" placeholder="Enter your password"' : 'autocomplete="new-password" minlength="12" placeholder="At least 12 characters"'}><button id="reveal" type="button" aria-label="Show password">${eye}</button></div>`
+     : ''
+ }
+ ${mode === 'code' ? '<label>Email code<input name="token" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,10}"></label>' : ''}
+ <button type="submit" class="primary">${label}</button>
+ </form><p id="account-message" role="status"></p>
+ ${login ? '<div class="altrow">' + link('link', 'Sign in with an email link') + '</div><div class="switchrow">New to OnRepeat? ' + link('signup', 'Create account') + '</div>' : ''}
+ ${mode === 'link' ? '<div class="altrow">' + link('code-entry', 'Enter an email code') + '</div>' : ''}
+ ${recovery ? '<div class="altrow">' + link('leave', 'Sign out') + '</div>' : !login ? '<div class="switchrow">' + (signup ? 'Already have an account? ' : '') + link('login', signup ? 'Sign in' : 'Back to sign in') + '</div>' : ''}`
   const form = $('#account-form'),
     message = $('#account-message')
+  if (form.elements.email) form.elements.email.value = address
+  message.textContent = notice
+  if ($('#leave')) $('#leave').onclick = () => logout()
   for (const name of ['signup', 'login', 'forgot', 'link', 'code-entry']) {
     const button = $('#' + name)
     if (button)
-      button.onclick = () => show(name === 'code-entry' ? 'code' : name, form.elements.email.value.trim())
+      button.onclick = () => show(name === 'code-entry' ? 'code' : name, form.elements.email?.value.trim())
   }
+  if (password)
+    $('#reveal').onclick = () => {
+      const field = $('#password')
+      field.type = field.type === 'password' ? 'text' : 'password'
+      $('#reveal').setAttribute('aria-label', field.type === 'text' ? 'Hide password' : 'Show password')
+    }
   if ($('#google'))
     $('#google').onclick = async () => {
       try {
         const { error } = await client.auth.signInWithOAuth({
           provider: 'google',
-          options: { redirectTo: home() },
+          options: { redirectTo: home },
         })
         if (error) throw error
       } catch {
@@ -69,192 +113,317 @@ function show(mode = 'login', address = '') {
     event.preventDefault()
     const email = form.elements.email?.value.trim(),
       password = form.elements.password?.value
-    const button = form.querySelector('button')
+    const button = form.querySelector('[type=submit]')
+    if (button.disabled) return
     button.disabled = true
+    message.classList.remove('problem')
     message.textContent = 'Please wait…'
     try {
       const { error, data } = await {
         login: () => client.auth.signInWithPassword({ email, password }),
-        signup: () => client.auth.signUp({ email, password, options: { emailRedirectTo: home() } }),
-        forgot: () => client.auth.resetPasswordForEmail(email, { redirectTo: home() }),
+        signup: () => client.auth.signUp({ email, password, options: { emailRedirectTo: home } }),
+        forgot: () => client.auth.resetPasswordForEmail(email, { redirectTo: home }),
         recover: () => client.auth.updateUser({ password }),
         code: () => client.auth.verifyOtp({ email, token: form.elements.token.value.trim(), type: 'email' }),
-        link: () => client.auth.signInWithOtp({ email, options: { emailRedirectTo: home() } }),
+        link: () =>
+          client.auth.signInWithOtp({ email, options: { emailRedirectTo: home, shouldCreateUser: false } }),
       }[mode]()
       if (error) throw error
-      if (mode === 'recover') {
-        ui.closeSheet()
-        ui.notify('Password updated.')
+      if (recovery) {
+        await logout('Password saved. Sign in with your new password.')
         return
       }
       message.textContent = data?.session
-        ? 'Signed in.'
-        : 'Check your inbox for the next step. If you already have an account, try signing in.'
+        ? 'Opening your log…'
+        : 'Check your inbox. Open the link in this browser to continue.'
       if (form.elements.password) form.elements.password.value = ''
     } catch (error) {
+      message.classList.add('problem')
       message.textContent =
         error.status === 429
-          ? 'Please wait before trying again.'
-          : error.message || 'Could not connect. Try again.'
+          ? 'Too many attempts. Wait a moment before trying again.'
+          : mode === 'login'
+            ? 'Couldn’t sign in. Check your email and password or confirm your email.'
+            : mode === 'code'
+              ? 'Check the code or request a new email.'
+              : signup
+                ? 'Couldn’t create an account. Check your email and use a strong password, or try signing in.'
+                : 'Couldn’t complete the request. Check your connection and try again.'
     } finally {
       button.disabled = false
     }
   }
 }
-function profile() {
-  if (!user || !replica) return
-  let plan = null,
-    problem = ''
-  try {
-    plan = replica.importPlan()
-  } catch {
-    problem = 'The device log could not be read. Export it before making changes.'
-  }
-  const conflict = replica.conflict
+
+function profile(ctx) {
+  if (active !== ctx) return
+  const { ui, member, replica } = ctx,
+    conflict = replica.conflict
   ui.modal(
-    'Account &amp; sync',
+    'Your account',
     `
-    <p class="account-email">${ui.esc(user.email)} · ${window.account.guided ? 'Guided' : 'Freestyle'}</p>
-    <div class="line"><b id="sync-state" role="status">${ui.esc(status)}</b>
-      ${conflict ? '' : '<button id="sync-now" class="secondary">Sync now</button>'}</div>
-    ${
-      conflict
-        ? `<h3>Two copies changed</h3><p>Choose which version to keep for ${conflict.dates.map(ui.esc).join(', ')}. Other dates merge automatically.</p>
-      <button id="export-first" class="option">Export this copy first</button>
-      <button id="use-device" class="option">Keep my edits for these changes</button>
-      <button id="use-cloud" class="option">Use cloud edits for these changes</button>`
-        : ''
-    }
-    ${problem ? '<p>' + problem + '</p>' : ''}
-    ${
-      plan?.added.length && replica.ready
-        ? `<h3>From this device</h3>
-      <p>Copy ${plan.added.length} missing dates or library collections into your account. Your device log stays intact. Dates already in the account are skipped.</p>
-      <button class="primary" id="import-device">Import device workouts</button>`
-        : ''
-    }
-    ${plan?.skipped.length ? '<p>Already in your account, so left separate on this device: ' + plan.skipped.map(ui.esc).join(', ') + '.</p>' : ''}
-    <p>Account workouts are saved in Supabase. Your original device log and its encrypted backups stay separate.</p>
-    <button id="logout" class="option">Sign out on this device</button>`,
+ <p class="account-email"></p>
+ <div class="line"><b id="sync-state" role="status">${ui.esc(ctx.status)}</b>
+ ${conflict ? '' : '<button id="sync-now" class="secondary">Sync now</button>'}</div>
+ ${
+   conflict
+     ? `<h3>Two copies changed</h3><p>Choose which edits to keep for ${conflict.dates.map(ui.esc).join(', ')}. Other dates merge automatically.</p>
+ <button id="export-first" class="option">Export this copy first</button>
+ <button id="use-device" class="option">Keep my edits</button>
+ <button id="use-cloud" class="option">Use cloud edits</button>`
+     : ''
+ }
+ <p>Only your account can open this log in OnRepeat. Wait for sync before closing this tab.</p>
+ <button id="preferences" class="option">Workout settings &amp; export</button>
+ <button id="logout" class="option">Sign out on this device</button>`,
     'account',
   )
+  $('.account-email').textContent = member.email + ' · ' + (member.guided ? 'Guided' : 'Freestyle')
   if (conflict) {
     $('#export-first').onclick = () => ui.export()
     $('#use-device').onclick = () => {
       replica.choose('local')
-      profile()
+      profile(ctx)
     }
     $('#use-cloud').onclick = () => {
       replica.choose('remote')
-      profile()
+      profile(ctx)
     }
   } else $('#sync-now').onclick = () => replica.sync()
-  if ($('#import-device'))
-    $('#import-device').onclick = () => {
-      const count = replica.importGuest()
-      if (count) ui.notify('Copied ' + count + ' items. Original log kept.')
-      profile()
-    }
+  $('#preferences').onclick = () => ui.settings()
   $('#logout').onclick = async () => {
-    if (replica.dirty() || replica.limited) {
-      ui.notify('Sync or export pending changes first.')
-      if (
-        !confirm(
-          'Some changes may only exist on this device. Sign out and leave pending changes here until you sign in again?',
-        )
+    if (
+      (replica.dirty() || replica.limited) &&
+      !confirm(
+        'This tab has unsynced edits. Cancel to sync or export first. Sign out and discard unsynced edits?',
       )
-        return
-    }
-    try {
-      const { error } = await client.auth.signOut({ scope: 'local' })
-      if (error) throw error
-    } catch {
-      ui.notify('Sign-out failed. Reconnect and try again.')
-    }
+    )
+      return
+    await logout()
   }
 }
-function switchUser(next) {
-  if (started && user?.id === next?.id) {
-    user = next
-    return
-  }
-  const previous = replica
-  const freshLogin = started || location.hash.includes('access_token=')
-  previous?.stop()
-  replica = null
-  started = true
-  user = next
-  if (!next) {
-    statusChanged('Sign in')
-    if (previous) {
-      try {
-        ui.replace(ui.guest(), true)
-      } catch {
-        ui.replace(ui.blank(), true)
-        ui.notify('Device data unavailable')
-      }
-    }
-    return
-  }
-  status = 'Connecting…'
-  const slot = 'onrepeat:account:' + PROJECT_URL + ':' + next.id
-  const current = openReplica({
-    store: localStorage,
-    slot,
-    repo: repository(client, next.id),
-    ui,
-    onStatus: statusChanged,
-    online: () => navigator.onLine !== false,
-    active: () => replica === current,
-  })
-  replica = current
-  current.start()
+let signingOut = false
+async function logout(notice = '') {
+  if (signingOut) return
+  signingOut = true
+  ++authVersion
+  lock(true)
+  waiting('Signing out…')
   try {
-    if (ui.guest().updated && (freshLogin || !localStorage.getItem(slot))) profile()
-    else if (freshLogin) ui.notify('Signed in. Your device log is separate.')
+    const { error } = await client.auth.signOut({ scope: 'local' })
+    if (error) throw error
   } catch {
-    ui.notify('Check the log stored on this device.')
+    // The network may be unavailable. Never leave an unlocked account on this device.
+    try {
+      localStorage.removeItem(authKey)
+    } catch {}
+    notice = 'Signed out of this page. Reconnect to confirm server sign-out.'
+    try {
+      sessionStorage.setItem('onrepeat-signout-notice', notice)
+    } catch {}
+    location.replace(home)
+    return
+  }
+  recovering = false
+  signingOut = false
+  show('login', '', notice)
+}
+async function request(token, params = '', signal) {
+  const response = await fetch('/api/workspace' + params, {
+    headers: { Authorization: 'Bearer ' + token },
+    cache: 'no-store',
+    redirect: 'error',
+    signal,
+  })
+  if (!response.ok) throw Object.assign(new Error('Unavailable'), { status: response.status })
+  return response
+}
+function images(ctx, root) {
+  for (const img of root.querySelectorAll('[data-media]')) {
+    const file = img.dataset.media
+    if (!ctx.images.has(file)) {
+      const result = request(sessionToken, '?image=' + encodeURIComponent(file), ctx.controller.signal)
+        .then((response) => response.blob())
+        .then((blob) => {
+          if (active !== ctx) return
+          const url = URL.createObjectURL(blob)
+          ctx.controller.signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true })
+          return url
+        })
+        .catch((error) => {
+          ctx.images.delete(file)
+          if (active === ctx && [401, 403].includes(error.status))
+            logout('Your session ended. Please sign in again.')
+        })
+      ctx.images.set(file, result)
+    }
+    ctx.images.get(file).then((url) => {
+      if (url && active === ctx && img.isConnected) img.src = url
+    })
   }
 }
-if (PROJECT_URL) {
-  window.account = {
-    get guided() {
-      return user?.app_metadata?.onrepeat_guided === true
-    },
-    get signedIn() {
-      return Boolean(user)
-    },
-    get owner() {
-      return user?.id
-    },
+function open(member, library) {
+  const ctx = { member, status: 'Connecting…', controller: new AbortController(), images: new Map() }
+  active = ctx
+  const account = {
+    signedIn: true,
+    owner: member.id,
+    guided: member.guided === true,
     get status() {
-      return status
+      return ctx.status
     },
-    record(data) {
-      return replica?.record(data) ?? false
-    },
-    show,
+    show: () => profile(ctx),
+    images: (root) => images(ctx, root),
+    record: (data) => active === ctx && ctx.replica.record(data),
   }
-  ui.render()
+  ctx.ui = mountWorkout(library, account, ctx.controller.signal)
+  const slot = 'onrepeat:tab:' + PROJECT_URL + ':' + member.id
+  ctx.replica = openReplica({
+    store: sessionStorage,
+    slot,
+    repo: repository(client, member.id),
+    ui: ctx.ui,
+    onStatus: (value) => {
+      if (active !== ctx) return
+      const changed = ctx.status !== value
+      ctx.status = value
+      for (const el of document.querySelectorAll('#account-status,#header-status,#sync-state'))
+        el.textContent = value
+      if (changed && ctx.ui.accountOpen && (value === 'Synced' || value === 'Review changes')) profile(ctx)
+      if (changed && value === 'Review changes') ctx.ui.notify('Sync paused. Review changes in Profile.')
+    },
+    online: () => navigator.onLine !== false,
+    active: () => active === ctx,
+  })
+  ctx.replica.start()
+  $('#access').replaceChildren()
+  $('#gate').hidden = true
+  $('#app').hidden = false
+  document.title = 'OnRepeat · Training log'
+}
+async function verify(session, version) {
+  if (version !== authVersion || signingOut || recovering) return
+  const token = session?.access_token
+  if (!token) {
+    lock(true)
+    let notice = ''
+    try {
+      notice = sessionStorage.getItem('onrepeat-signout-notice') || ''
+      sessionStorage.removeItem('onrepeat-signout-notice')
+    } catch {}
+    show('login', '', notice)
+    return
+  }
+  const current = active
+  if (!current) waiting('Verifying your account…')
+  try {
+    const response = await request(token, current ? '?check=1' : '', AbortSignal.timeout(15000))
+    const { member, library } = await response.json()
+    if (version !== authVersion || current !== active) return
+    if (!member?.id || member.expires * 1000 <= Date.now()) throw new Error('Session expired')
+    if (current && current.member.id !== member.id) {
+      lock(true)
+      return verify(session, version)
+    }
+    sessionToken = token
+    clearTimeout(deadline)
+    deadline = setTimeout(
+      () => {
+        ++authVersion
+        lock()
+        waiting('Your session needs to be verified again. Reconnect to continue.', true)
+      },
+      Math.max(1, member.expires * 1000 - Date.now()),
+    )
+    if (!current) {
+      try {
+        open(member, library)
+      } catch {
+        lock()
+        waiting('We couldn’t open your log. Please try again.', true)
+      }
+    } else {
+      current.member = member
+      $('#app').hidden = false
+      $('#gate').hidden = true
+      current.replica.sync()
+    }
+  } catch (error) {
+    if (version !== authVersion) return
+    if ([401, 403].includes(error.status)) return logout('Please confirm your email and sign in again.')
+    if (current && current === active && current.member.expires * 1000 > Date.now() && !$('#app').hidden) {
+      current.replica.sync()
+      return
+    }
+    lock()
+    waiting('We couldn’t verify your account. Check your connection and try again.', true)
+  }
+}
+const authKey = 'sb-' + new URL(PROJECT_URL).hostname.split('.')[0] + '-auth-token'
+function init() {
   client = createClient(PROJECT_URL, PUBLIC_KEY, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    auth: {
+      storageKey: authKey,
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'pkce',
+    },
   })
   client.auth.onAuthStateChange((event, session) => {
-    // Leave the auth callback before issuing any requests through the same client.
-    setTimeout(() => {
-      switchUser(session?.user ?? null)
-      if (event === 'PASSWORD_RECOVERY' && user) show('recover')
-    }, 0)
+    if (signingOut) return
+    const version = ++authVersion
+    if (!session) {
+      recovering = false
+      lock(true)
+    }
+    if (event === 'PASSWORD_RECOVERY') {
+      recovering = true
+      lock()
+      show('recover')
+      return
+    }
+    if (active && session?.user?.id !== active.member.id) lock(true)
+    // Finish the SDK callback before issuing other requests.
+    setTimeout(() => verify(session, version), 0)
+  })
+  function check() {
+    if (!active || document.hidden || signingOut) return
+    if (active.member.expires * 1000 <= Date.now()) {
+      ++authVersion
+      lock()
+      waiting('Your session expired. Reconnect to continue.', true)
+      return
+    }
+    const version = ++authVersion
+    verify({ access_token: sessionToken }, version)
+  }
+  window.addEventListener('beforeunload', (event) => {
+    if (active?.replica?.dirty()) {
+      event.preventDefault()
+      event.returnValue = true
+    }
+  })
+  window.addEventListener('pagehide', () => {
+    if (!active) return
+    $('#app').hidden = true
+    active.ui.closeSheet()
+    $('#toast').classList.remove('show')
+    $('#gate').hidden = false
+    waiting('Verifying your account…')
   })
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) replica?.sync()
+    if (event.persisted) check()
   })
-  window.addEventListener('online', () => replica?.sync())
-  window.addEventListener('offline', () => replica?.sync())
+  window.addEventListener('online', check)
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) replica?.sync()
+    if (!document.hidden) check()
   })
-  setInterval(() => {
-    if (!document.hidden && navigator.onLine !== false) replica?.sync()
-  }, 60000)
+  setInterval(check, 60000)
+}
+try {
+  init()
+} catch {
+  lock()
+  waiting('Sign-in is unavailable. Allow browser storage and reload the page.')
 }

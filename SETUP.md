@@ -1,33 +1,45 @@
-# Enable accounts on OnRepeat
+# OnRepeat release guide
 
-Use your own Supabase project for this deployment. You can complete these steps without sharing credentials. Existing installations with the `onrepeat_logs` table can keep their current database and Vercel variables.
+The account-only build needs a new database function. **Apply the SQL before deploying the code.** Missing configuration or a failed session check keeps the app locked.
 
-## 1. Check the project
+## 1. Preserve earlier workouts
 
-- Export your log in Settings before updating. Keep the export private.
-- For a fresh project only, apply [the account migration](supabase/migrations/202612220001_onrepeat_logs.sql) once in the Supabase SQL Editor. If the table already exists, skip this step.
-- Use `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the Vercel project’s Production environment. These two values are built into the browser app. Never use database credentials, a secret key, or a service-role key here. Vercel needs a new deployment after variable changes.
-- In **Authentication → URL Configuration**, set the Site URL and add the exact production URL to the redirect allowlist. The existing site uses `https://onrepeat-strength.vercel.app/`. Use your own origin for a fork.
-- Enable new user signups. A public URL with open registration allows anyone to register. Each user sees their own account log.
+Use the existing deployed version first. On each original device, wait for **Synced**. If you logged anything without an account, export those guest workouts and use **Profile → Import device workouts** from your own account on the old version. If you used an encrypted Blob backup, restore it on the old version first. Keep a separate JSON export in a private location.
 
-## 2. Google
+The new version reads the existing Supabase accounts and workout rows. It has no guest mode, guest import, or Blob API. Previous local and Blob data is not automatically deleted. On shared devices, clear legacy site storage only after checking your exported and synced data. The new **Restore backup** action replaces the signed-in log.
 
-1. In Supabase **Authentication → Sign In / Providers → Google**, copy the callback URL. It normally ends in `/auth/v1/callback`.
-2. In [Google Cloud](https://console.cloud.google.com/auth/clients), configure OAuth consent and create a **Web application** client. Use the app origin (`https://onrepeat-strength.vercel.app` for this deployment) as an authorized JavaScript origin. Paste the Supabase callback URL into **Authorized redirect URIs**.
-3. Save the client ID and client secret in the Supabase Google provider settings and enable the provider. Keep the client secret there. For a testing audience, add your testers in Google Cloud. To accept anyone, configure the appropriate external audience and publishing status.
-4. After deploying, test **Sign in → Continue with Google** from the deployed site. Confirm the browser returns to the same site and Profile shows the intended account.
+## 2. Apply the migration
 
-[Supabase Google setup](https://supabase.com/docs/guides/auth/social-login/auth-google)
+1. Open the intended Supabase project and choose **SQL Editor → New query**.
+2. For a brand-new database only, run [the original migration](supabase/migrations/202612220001_onrepeat_logs.sql) first. Skip this if `public.onrepeat_logs` already exists.
+3. Paste all of [202612300001_private_workspaces.sql](supabase/migrations/202612300001_private_workspaces.sql) and select **Run**. The script uses a transaction. It does not rewrite existing workouts. Stop if the editor reports an error.
+4. Keep the Data API enabled for `public`. Keep `onrepeat_private` and `auth` out of exposed schemas. The new function reads the current Supabase session. No service-role key is needed in the app.
 
-## 3. Email and password
+## 3. Configure production authentication
 
-Enable the Email provider and keep email confirmation enabled. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) in Supabase Authentication for confirmation, password recovery and optional email links. Supabase’s default sender restricts delivery to team addresses. Use a sender address verified by your mail provider. Keep SMTP credentials in Supabase. Test with an address outside the project team.
+- Set **Authentication → URL Configuration** to the production origin. For this deployment use `https://onrepeat-strength.vercel.app/` as the Site URL and exact allowed redirect. Remove unrelated redirects and broad wildcards. Link from the portfolio directly to this URL. The app blocks embedding.
+- Enable signups and the Email provider. Enable email confirmation. Disable anonymous sign-ins. Set the server-side password minimum to 12 characters to match the sign-up form. Review [Auth rate limits](https://supabase.com/docs/guides/auth/rate-limits) before announcing the site.
+- Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) with a verified sender for external email confirmation, sign-in links and password resets. The default Supabase sender restricts delivery to team addresses. Test with an external address. Email links use PKCE and should be opened in the browser where they were requested.
+- For [Google sign-in](https://supabase.com/docs/guides/auth/social-login/auth-google), copy the callback URL shown in **Supabase → Authentication → Providers → Google**. In Google Cloud create a Web application OAuth client with the deployed app origin and that callback as the authorized redirect URI. Configure the external audience for your intended users. Put the Google client ID and secret in the Supabase provider settings. Enable the provider there. Keep its secret out of Vercel and Git.
+- Review the Vercel Firewall for request limits on `/api/workspace` and protect preview deployments. Configure Supabase-side limits separately because browser auth goes directly to Supabase. Review usage, unexpected signup activity and failed email deliveries after launch.
 
-A person who originally used a magic link can continue using the link or use **Forgot password?** to set a password. If your email template includes `{{ .Token }}`, the app can also accept the email code.
+## 4. Deploy
 
-## 4. Keep one account on the guided plan
+Keep the existing production `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. If Google is ready, set `ONREPEAT_GOOGLE_ENABLED=true` in Vercel before deployment to display the button. Email works independently. Do not enter server credentials in client settings.
 
-Sign in to the account you already use. Open **Supabase → Authentication → Users** and copy its user ID. In the SQL Editor replace the placeholder with that UUID and run this once. The query changes just the selected account’s display preference, preserving existing metadata and workout history.
+Use the repository root and the checked-in `vercel.json`. Remove any dashboard override for the old `public` directory. The new output directory is `dist`. A static-only host cannot run the authenticated endpoint. Push to the connected production branch. New deployments no longer use `BLOB_READ_WRITE_TOKEN`. Review access to old deployments and revoke unused tokens after any legacy backup recovery is complete.
+
+## 5. Test before sharing
+
+1. In a private browser, expect only the sign-in page and account forms. Check the Privacy link and password reset flow. The signed-out workspace endpoint should return HTTP 401.
+2. Register an external test account, confirm the email, and log a sample set. Wait for **Synced** and verify it appears after signing back in. Check Google separately if enabled.
+3. Use a different browser profile for a second account. It should have an empty log, templates and favorites. Add a different set and confirm both accounts retain their own history.
+4. Sign out and use Back. No workout should reappear. If an older installed copy opens the former UI, close and reopen it online to retire its offline cache. Avoid clearing unsynced logs.
+5. Confirm your own existing history is present. If the account is already marked Guided, leave it alone.
+
+## Optional guided account
+
+Freestyle is the default. Only if you need to enable the weekly plan for a specific account, copy its UUID from Authentication → Users and substitute it below in the SQL Editor.
 
 ```sql
 update auth.users
@@ -37,11 +49,4 @@ where id = 'YOUR-USER-UUID'::uuid
 returning id, raw_app_meta_data ->> 'onrepeat_guided' as guided;
 ```
 
-Expect one row with `true`. Wait for the app to show **Synced**, then sign out and back in. Profile should say **Guided**. New accounts default to **Freestyle**. Changing the flag to false stops the repeating plan on untouched days. Logged sessions remain intact. This preference gives no extra database access.
-
-## 5. Verify before sharing
-
-- From the original device, check the account history first. If you have separate local workouts, choose **Profile → Import device workouts** only for the correct account. Import adds missing dates and library entries. Existing dates stay unchanged. A JSON restore replaces the current log.
-- Use a second browser and a different account. Confirm its workout starts empty and the first account’s history is absent. Add a sample exercise, wait for **Synced**, sign out and back in, and check that the workout persists.
-- Verify the deployed app’s password reset link and Google redirect. Check that a logged-out device log stays separate. For shared devices, avoid guest logging and sign out only once changes are synced.
-- If an installed copy still shows the old interface, reload it online and reopen it after the updated offline cache installs. Avoid clearing site data with unsynced workouts.
+Expect one row. Sign out and back in. This preference confers no extra database permissions.

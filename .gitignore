@@ -13,3 +13,5 @@ npm-debug.log*
 /[Oo]n[Rr]epeat-*.json
 /cadence-*.json
 /public/account.js
+
+/dist/

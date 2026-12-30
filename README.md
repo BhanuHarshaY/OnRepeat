@@ -1,53 +1,51 @@
 # OnRepeat
 
-A mobile-first workout log for people who already know what they want to train. Pick a date, add several exercises, and record sets as you go. A saved template can start the next session without carrying over completed sets.
+A private training log for people who plan their own workouts. Pick exercises as you go, keep machine settings and repeat a saved template with fresh sets. A designated account can also use a weekly plan.
 
-## Training
+## Features
 
-- **Freestyle by default.** New users start with an empty day. One designated account can keep the original weekly plan and swap unedited days.
-- **944 built-in entries.** Search by name, common machine labels, muscle group or equipment. Save favorites, revisit recent lifts, or create a private exercise. Coverage varies by gym.
-- **Set tracking.** Use kg or lb, per-hand and per-side weight, assistance, bodyweight, added load, timed work and cardio. Tap a set number for warm-up, drop or failure sets, RPE, RIR and cardio metrics. Tap the exercise settings for rest timing and machine notes.
-- **Workout cards.** Swipe between exercises, check individual sets, adjust order or add exercises mid-session. Previous loads are drawn from earlier checked sets with the same load type. Finishing saves checked sets to the history view.
-- **History and templates.** Tap the date to backfill a session. Reopen a finished workout before editing. Home shows saved templates and lets you repeat the last session with checked sets.
-- **Accounts.** Sign in with Google, email and password, or a link or code. Guest logs stay on the device unless you explicitly import them.
+- Search 944 exercises by muscle group, equipment or common machine names. Add favorites and custom exercises.
+- Track kg and lb, assistance, per-hand and per-side loads, timed work, cardio metrics, warm-ups, drop sets, RPE and RIR.
+- Backfill a date, reorder exercises mid-session, set rest timers and review checked sets in history.
+- Sign in with email and password, an email link or optional Google OAuth.
 
-## Run locally
+## Deployment
 
-Use Node.js 22 or newer and Python 3.
+Start with [SETUP.md](SETUP.md). Apply the private workspace migration before deploying this version. An existing device-only workout log should be exported or imported into the correct account on the previous release before upgrading.
+
+Use Node.js 22 or newer. After copying `.env.example` to `.env.local` and supplying the project's public configuration, run the following.
 
 ```sh
 npm ci
 npm test
-npm run build
-python3 -m http.server 8080 --bind 127.0.0.1 --directory public
+node --env-file=.env.local build.cjs
 ```
 
-Open [the local preview](http://127.0.0.1:8080). Without Supabase variables the build uses device storage. For a local account test, copy `.env.example` to `.env.local`, fill in both public values and run `node --env-file=.env.local build.cjs`. Allow the exact local URL in Supabase for redirect tests. Never commit the local environment file.
+Serve the project root with Vercel development tooling and the equivalent development variables to exercise the API. A static preview of `dist/` can show the sign-in layout only. Use a dedicated development Supabase project. Avoid sharing production user data with previews.
 
-## Deployment and privacy
+## Access and storage
 
-Follow [the account setup guide](SETUP.md) for Supabase and Google. Vercel builds the repository root and serves `public/`. Offline support uses a versioned service worker on HTTPS. The optional legacy device backup uses a private Vercel Blob store with a server-only `BLOB_READ_WRITE_TOKEN`. It requires the Vercel function and is separate from account sync.
+The only public page is the sign-in and registration interface, with account recovery and a privacy notice. The Vercel function requests the caller's identity from Supabase before delivering the library or an exercise image. PostgreSQL row-level security separately restricts reads, inserts and updates to the current owner with a confirmed email and active session. Administrators with privileged database access can read account records.
 
-Each Supabase user owns a JSONB workout snapshot protected by row-level security. Project administrators can read these records. The browser caches account edits and retries sync on reconnect. Signing out clears a clean account cache. Unsent edits stay on the device until the next login. Guest data remains available after logout. Use one tab per device while logging.
+The browser stores a sign-in session and buffers each user's edits in tab-scoped storage. A network connection is required to open the app. Wait for **Synced** before closing a tab or signing out. Conflicts can be resolved in Profile. JSON exports contain unencrypted personal data. Restoring an export replaces the signed-in user's log. The account snapshot limit is 5 MB.
 
-Edits to different dates and distinct library entries merge. Conflicting edits require a choice in Profile. Export before resolving conflicts or changing domains. Exports include workout history and notes in plain text. The current account snapshot limit is 5 MB.
+Public source code and generic exercise data can be read by anyone with repository access. No actual workout logs, credentials or deployment secrets belong in this repository.
 
-## Code map
+## Implementation
 
-| Area | Source |
+| Area | Files |
 | --- | --- |
-| Workout cards and timers | [app.js](public/app.js) |
-| Library, templates and set settings | [training.js](public/training.js) |
-| Exercise definitions and aliases | [exercises.js](public/exercises.js) |
-| Movement drawings and muscle diagrams | [art.js](public/art.js) |
-| Account UI and Supabase Auth | [account.mjs](src/account.mjs) |
-| Offline sync and merge rules | [replica.mjs](src/replica.mjs), [log.mjs](src/log.mjs) |
-| PostgreSQL ownership policies | [migration](supabase/migrations/202612220001_onrepeat_logs.sql) |
+| Login, recovery, account lifecycle | [account.mjs](src/account.mjs) |
+| Protected library and images | [workspace.js](api/workspace.js), [library](library/) |
+| Database grants and access policies | [migrations](supabase/migrations/) |
+| Workout cards and templates | [app.js](public/app.js), [training.js](public/training.js) |
+| Input validation and account sync | [validation.mjs](src/validation.mjs), [replica.mjs](src/replica.mjs), [log.mjs](src/log.mjs) |
+| Local tests | [tests](tests/) |
 
-Tests cover workout interaction, account switching, simulated Supabase requests, PostgreSQL access policies, offline edits and merge conflicts. Live provider configuration requires a separate hosted check.
+The test suite exercises the browser UI, simulated Supabase requests, a local PostgreSQL database with distinct account roles, API authorization, JSON validation and sync conflicts. Hosted provider settings and real email delivery need a separate production check.
 
 ## Exercise sources
 
-The checked-in catalog includes adapted [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) data and additional machine entries. To regenerate the imported portion, download that project's `dist/exercises.json` and run `python3 scripts/catalog.py /path/to/exercises.json`. Review the diff and preserve stable IDs used in earlier logs. No external media fetch is needed during a normal build.
+The library includes adapted [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) data and additional machine entries. To regenerate the imported portion, download its `dist/exercises.json` and run `python3 scripts/catalog.py /path/to/exercises.json`. Review changed entries and preserve historical IDs.
 
-The app includes 61 licensed images for 34 exercises, original movement drawings and general muscle maps. A muscle map shows the target area only. It does not illustrate technique. See [image credits and licenses](public/CREDITS.md) and [font license](public/font-license.txt).
+The app includes 61 licensed images for 34 exercises, original movement drawings and muscle maps. A muscle map shows the target area only. See [image credits and licenses](library/CREDITS.md) and the [font license](public/font-license.txt).

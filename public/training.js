@@ -19,13 +19,13 @@ function trainingAction(action, v) {
       if ($('#logDate').value && $('#logDate').reportValidity()) selectDay($('#logDate').value)
       break
     case 'profile':
-      window.account ? window.account.show() : settings()
+      account ? account.show() : settings()
       break
     case 'add':
-      library()
+      openLibrary()
       break
     case 'newTemplate':
-      library('template')
+      openLibrary('template')
       break
     case 'filter':
       picker.filter = v
@@ -226,7 +226,7 @@ function trainingAction(action, v) {
   return true
 }
 
-const guided = () => window.account?.guided === true
+const guided = () => account?.guided === true
 const loadFor = (e) => e.load || metadata[e.id].mode
 const weighted = (e) => !['Bodyweight', 'Minutes', 'Seconds'].includes(loadFor(e))
 const measure = (e) =>
@@ -252,60 +252,6 @@ function prepareLog(log) {
   for (const key of ['custom', 'templates', 'stars', 'prefs']) log[key] ??= {}
   installCustom(log)
   return log
-}
-function validLibrary(log) {
-  const validId = (id) =>
-    typeof id === 'string' && (builtins.has(id) || (localId(id) && Object.hasOwn(log.custom || {}, id)))
-  const dict = (obj, test) =>
-    obj === undefined ||
-    (!!obj &&
-      typeof obj === 'object' &&
-      !Array.isArray(obj) &&
-      Object.entries(obj).every(([k, v]) => test(k, v)))
-  const named = (v) => typeof v.name === 'string' && v.name.length > 0 && v.name.length <= 80
-  const validPref = (v) =>
-    (v.load === undefined || loads.includes(v.load)) &&
-    (v.restSeconds === undefined ||
-      (Number.isInteger(v.restSeconds) && v.restSeconds >= 0 && v.restSeconds <= 3600))
-  const validSet = (x) =>
-    (!x.kind || setKinds.includes(x.kind)) &&
-    Object.keys(extraFields).every(
-      (k) => x[k] == null || (Number.isFinite(x[k]) && x[k] >= 0 && x[k] <= 9999),
-    ) &&
-    (!x.distanceUnit || ['mi', 'km'].includes(x.distanceUnit))
-  return (
-    dict(
-      log.custom,
-      (id, v) =>
-        localId(id) &&
-        named(v) &&
-        groups.includes(v.group) &&
-        equipmentTypes.includes(v.tool) &&
-        loads.includes(v.mode),
-    ) &&
-    dict(log.stars, (id, v) => validId(id) && v === true) &&
-    dict(log.prefs, (id, v) => validId(id) && validPref(v)) &&
-    dict(
-      log.templates,
-      (id, v) =>
-        localId(id) &&
-        named(v) &&
-        Array.isArray(v.items) &&
-        v.items.length &&
-        v.items.every(
-          (t) =>
-            validId(t.id) &&
-            validPref(t) &&
-            Array.isArray(t.targets) &&
-            t.targets.length &&
-            t.targets.length <= 20 &&
-            t.targets.every((x) => validSet(x) && Number.isFinite(x.r) && x.r > 0 && x.r <= 9999),
-        ),
-    ) &&
-    Object.values(log.days).every((s) =>
-      s.items.every((e) => validId(e.id) && validPref(e) && e.sets.every(validSet)),
-    )
-  )
 }
 function entry(id, template) {
   const [, , count, reps] = moves[id],
@@ -448,7 +394,7 @@ function editOrder(s) {
 let picker = null,
   templateDraft = null,
   pendingItems = null
-function library(purpose = 'workout') {
+function openLibrary(purpose = 'workout') {
   picker = { purpose, ids: [], limit: 40, filter: 'All', group: 'All muscles', tool: 'All equipment', q: '' }
   showPicker()
 }
@@ -513,11 +459,7 @@ function drawMatches(preserve = false) {
         const pos = p.ids.indexOf(id),
           m = metadata[id],
           star = db.stars[id]
-        const thumb = demos[id]
-          ? '<img alt="" loading="lazy" src="' + demos[id][0] + '">'
-          : hasDrawing(id)
-            ? drawing(id, false)
-            : anatomy(id)
+        const thumb = hasDrawing(id) ? drawing(id, false) : anatomy(id)
         return `<div class="match ${pos >= 0 ? 'selected' : ''}">${button('preview', thumb, 'thumb', 'View exercise details', id)}${button('pick', '<span>' + moves[id][0] + '<small>' + esc(m.group) + ' · ' + m.tool + '</small></span><b>' + (pos >= 0 ? pos + 1 : icon('plus', 16)) + '</b>', 'pick', '', id)}${ico('star', 'star', star ? 'Unfavorite' : 'Favorite', star ? 'favorite' : '', id)}</div>`
       })
       .join('') +
@@ -544,6 +486,7 @@ function customForm() {
   )
 }
 function nameTemplate(items) {
+  if (items.length > 250) return modal('Template limit', '<p>Choose up to 250 exercises.</p>')
   templateDraft = asTemplate(items)
   modal(
     'Save template',
@@ -563,6 +506,10 @@ function appendEntries(items) {
         button('close', 'Cancel', 'add'),
       'reopen-add',
     )
+  }
+  if (s.items.length + items.length > 250) {
+    modal('Workout limit', '<p>A workout can contain up to 250 exercises.</p>')
+    return
   }
   s.items.push(...items)
   s.modified = true

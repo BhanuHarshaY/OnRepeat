@@ -1,0 +1,304 @@
+[hidden] {
+  display: none !important;
+}
+#gate {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: white;
+}
+.signin {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(25px, 4vw, 64px) clamp(34px, 5vw, 90px) 36px;
+  gap: 36px;
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 650;
+  font-size: 27px;
+  letter-spacing: -1.3px;
+  line-height: 1;
+}
+#access {
+  width: min(100%, 390px);
+  margin: auto;
+  align-self: center;
+}
+#access h1 {
+  font-size: clamp(34px, 3.3vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -0.054em;
+}
+#access p {
+  margin: 12px 0 28px;
+  font-size: 16px;
+}
+#access label,
+.passline {
+  display: block;
+  color: var(--ink);
+  font-weight: 550;
+  font-size: 14px;
+}
+#access input {
+  display: block;
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+  height: 51px;
+  border-radius: 11px;
+  background: #fff;
+  padding: 0 15px;
+  margin: 8px 0 20px;
+  border: 1px solid #cfd5df;
+  box-shadow: 0 2px 3px #182b4f05;
+}
+#access input::placeholder {
+  color: #80899b;
+  font-weight: 400;
+}
+#access input:focus {
+  outline: 3px solid var(--tint);
+  border-color: var(--blue);
+}
+#access .passline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#access .secondary {
+  width: 100%;
+  min-height: 50px;
+  font-size: 15px;
+  gap: 12px;
+}
+#access .divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  margin: 22px 0;
+}
+#access .divider:before,
+#access .divider:after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+#access .primary {
+  margin-top: 5px;
+  min-height: 51px;
+}
+#access .primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+#access .textlink {
+  color: var(--blue);
+  font-size: 14px;
+}
+#access .textlink:hover,
+#privacy:hover {
+  text-decoration: underline;
+}
+#access #account-form {
+  margin: 0;
+}
+.passwordwrap {
+  position: relative;
+}
+#access .passwordwrap input {
+  padding-right: 52px;
+}
+.passwordwrap button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 46px;
+  height: 46px;
+  color: var(--soft);
+}
+.altrow,
+.switchrow {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 19px;
+  font-size: 14px;
+  color: var(--soft);
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.switchrow {
+  margin-top: 26px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+#access #account-message {
+  font-size: 14px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #eef4ff;
+  color: #183988;
+  overflow-wrap: anywhere;
+}
+#access #account-message.problem {
+  background: #fff2ee;
+  color: #982b20;
+}
+.authfoot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--soft);
+  line-height: 1.4;
+  margin: auto auto 0;
+}
+.authfoot span {
+  margin: 0 3px;
+}
+.authfoot button {
+  font-size: inherit;
+  color: inherit;
+}
+#privacy-close {
+  margin-top: 12px;
+}
+.poster {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: #081454 url(rhythm.svg) center center/cover no-repeat;
+  position: relative;
+  overflow: hidden;
+  margin: 16px 16px 16px 0;
+  border-radius: 24px;
+  padding: clamp(36px, 5vw, 85px);
+}
+.poster-title {
+  font-size: clamp(60px, 6vw, 104px);
+  color: white;
+  font-weight: 610;
+  letter-spacing: -0.065em;
+  line-height: 0.96;
+  position: relative;
+}
+.poster-title span {
+  color: #91b7ff;
+}
+.ruler {
+  width: 96px;
+  height: 10px;
+  margin-bottom: 24px;
+  background: repeating-linear-gradient(90deg, #dfeaff 0 2px, transparent 2px 8px);
+  transform: skew(-22deg);
+}
+progress.track {
+  border: none;
+  width: 100%;
+  display: block;
+  appearance: none;
+  accent-color: var(--blue);
+}
+progress.track::-webkit-progress-bar {
+  background: #dce0e8;
+}
+progress.track::-webkit-progress-value {
+  background: var(--blue);
+}
+progress.track::-moz-progress-bar {
+  background: var(--blue);
+}
+#logout {
+  color: #a42822;
+}
+#sync-state {
+  font-weight: 550;
+}
+#header-status:before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  margin: 0 6px 2px 0;
+}
+@media (max-width: 800px) {
+  #gate {
+    display: flex;
+    flex-direction: column;
+  }
+  .poster {
+    order: -1;
+    display: block;
+    min-height: clamp(88px, 19svh, 180px);
+    margin: 0;
+    border-radius: 0;
+    background-position: 50% 36%;
+    background-image: linear-gradient(90deg, #050f49b8, transparent 85%), url(rhythm.svg);
+  }
+  .poster > * {
+    display: none;
+  }
+  .wordmark {
+    position: absolute;
+    z-index: 1;
+    top: calc(24px + env(safe-area-inset-top));
+    left: 25px;
+    color: white;
+    font-size: 25px;
+  }
+  .wordmark img {
+    width: 32px;
+    height: 32px;
+    box-shadow: 0 0 0 1px #ffffff36;
+    border-radius: 8px;
+  }
+  .signin {
+    padding: 34px max(24px, 6vw) calc(22px + env(safe-area-inset-bottom));
+    gap: 35px;
+    flex: 1;
+  }
+  #access {
+    margin: 0 auto;
+  }
+  #access h1 {
+    font-size: 36px;
+  }
+  #access p {
+    margin: 8px 0 24px;
+  }
+  .authfoot {
+    margin-top: auto;
+  }
+}
+@media (max-height: 730px) and (max-width: 800px) {
+  .poster {
+    min-height: 85px;
+    padding: 0;
+  }
+  .signin {
+    padding-top: 25px;
+    gap: 25px;
+  }
+  #access input {
+    margin-bottom: 14px;
+  }
+  #access .divider,
+  .switchrow {
+    margin-top: 14px;
+    margin-bottom: 14px;
+  }
+  .switchrow {
+    padding-top: 14px;
+  }
+}

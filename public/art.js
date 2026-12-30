@@ -261,7 +261,7 @@ function visual(id, n = 0) {
     (pose
       ? drawing(id, !!n)
       : '<div class="map">' + anatomy(id) + '<b>' + metadata[id].group + '</b></div>') +
-    (src ? '<img src="' + src + '" alt="' + moves[id][0] + ' demonstration">' : '') +
+    (src ? '<img data-media="' + esc(src) + '" alt="' + moves[id][0] + ' demonstration">' : '') +
     '</div>'
   )
 }

@@ -4,7 +4,7 @@ from pathlib import Path
 source = json.loads(Path(sys.argv[1]).read_text())
 groups = {'quadriceps':'Quads','abdominals':'Abs & core','lats':'Back','middle back':'Back','lower back':'Back','traps':'Back','adductors':'Hips','abductors':'Hips'}
 equipment = {'body only':'Bodyweight','kettlebells':'Kettlebell','bands':'Band','e-z curl bar':'EZ bar'}
-existing = set(re.findall(r"^ \w+:\['[^']*','([^']*)'", Path('public/moves.js').read_text(),re.M))
+existing = set(re.findall(r"^ \w+:\['[^']*','([^']*)'", Path('library/moves.js').read_text(),re.M))
 rows=[]
 for ex in source:
     i = ex['id']
@@ -30,5 +30,5 @@ for ex in source:
     if i in ['Wall_Sit','Side_Plank','Dead_Hang']:mode='Seconds'
     target=', '.join(dict.fromkeys(ex['primaryMuscles']+ex['secondaryMuscles'])).capitalize()
     rows.append([i,name,group,tool,mode,target,'|'.join(ex['instructions'])])
-Path('public/catalog.js').write_text('// Free Exercise DB • see CREDITS.md\nconst catalogRows=[\n'+',\n'.join(json.dumps(r,ensure_ascii=False) for r in rows)+'\n]\n')
+Path('library/catalog.js').write_text('// Free Exercise DB • see CREDITS.md\nconst catalogRows=[\n'+',\n'.join(json.dumps(r,ensure_ascii=False) for r in rows)+'\n]\nmodule.exports = catalogRows\n')
 print(len(rows),'additional entries')

@@ -129,3 +129,4 @@ const demos={
     "demo/438.jpeg"
   ]
 }
+module.exports = demos

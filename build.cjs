@@ -1,20 +1,37 @@
-const fs = require('node:fs'),
-  vm = require('node:vm')
-require('./src/build.cjs')(process.env)
-const run = (file) => fs.readFileSync('public/' + file + '.js', 'utf8')
-const { moves, demos } = vm.runInNewContext(
-  ['moves', 'catalog', 'exercises', 'demos'].map(run).join(';\n') + ';({moves,demos})',
+const fs = require('node:fs')
+const library = require('./library')
+const bundle = require('./src/build.cjs')
+const js = bundle(process.env)
+// Instructions are escaped in the renderer. Restrict labels used in accessible names.
+for (const [key, row] of Object.entries(library.moves)) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(key) || /[<>"\x00]/.test(row[0] + row[6]))
+    throw Error('Invalid catalog label ' + key)
+}
+for (const [id, files] of Object.entries(library.demos)) {
+  if (!library.moves[id]) throw Error('Unknown demo ' + id)
+  for (const f of files)
+    if (!/^demo\/\d+\.(png|jpe?g)$/.test(f) || !fs.existsSync('library/' + f)) throw Error('Missing ' + f)
+}
+// Only login assets belong in the static output. Never copy the whole source tree.
+fs.rmSync('dist', { recursive: true, force: true })
+fs.mkdirSync('dist')
+for (const asset of [
+  'index.html',
+  'mark.svg',
+  'icon.png',
+  'plex.woff2',
+  'font-license.txt',
+  'app.webmanifest',
+  'style.css',
+  'auth.css',
+  'rhythm.svg',
+]) {
+  fs.copyFileSync('public/' + asset, 'dist/' + asset)
+}
+fs.writeFileSync('dist/account.js', js)
+fs.copyFileSync('worker.js', 'dist/sw.js')
+console.log(
+  'Account-required build ready.',
+  Object.keys(library.moves).length,
+  'exercises behind /api/workspace.',
 )
-const files = Object.values(demos).flat()
-for (const key of Object.keys(demos)) if (!moves[key]) throw Error('Unknown demonstration ' + key)
-for (const file of files) if (!fs.existsSync('public/' + file)) throw Error('Missing ' + file)
-fs.writeFileSync('public/config.js', 'window.cloud=' + Boolean(process.env.BLOB_READ_WRITE_TOKEN) + ';')
-fs.writeFileSync(
-  'public/sw.js',
-  fs
-    .readFileSync('worker.js', 'utf8')
-    .replace('CACHE_VERSION', 'onrepeat-' + Date.now())
-    .replace('PHOTO_FILES', JSON.stringify(files)),
-)
-console.log(Object.keys(moves).length, 'exercises and', files.length, 'licensed images')
-if (process.env.BLOB_READ_WRITE_TOKEN) require('./smoke.cjs')
