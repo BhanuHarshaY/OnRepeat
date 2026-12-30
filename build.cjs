@@ -12,7 +12,7 @@ for (const [id, files] of Object.entries(library.demos)) {
   for (const f of files)
     if (!/^demo\/\d+\.(png|jpe?g)$/.test(f) || !fs.existsSync('library/' + f)) throw Error('Missing ' + f)
 }
-// Only login assets belong in the static output. Never copy the whole source tree.
+// Only landing page and login assets belong in the static output. Never copy the whole source tree.
 fs.rmSync('dist', { recursive: true, force: true })
 fs.mkdirSync('dist')
 for (const asset of [
@@ -25,6 +25,7 @@ for (const asset of [
   'style.css',
   'auth.css',
   'rhythm.svg',
+  'dumbbells.svg',
 ]) {
   fs.copyFileSync('public/' + asset, 'dist/' + asset)
 }

@@ -31,7 +31,7 @@ Use the repository root and the checked-in `vercel.json`. Remove any dashboard o
 
 ## 5. Test before sharing
 
-1. In a private browser, expect only the sign-in page and account forms. Check the Privacy link and password reset flow. The signed-out workspace endpoint should return HTTP 401.
+1. In a private browser, try the sample set and reset it. Confirm that the workout log and library stay hidden. Open Sign in and Create account from the introduction. Check the Privacy link and password reset flow. The signed-out workspace endpoint should return HTTP 401.
 2. Register an external test account, confirm the email, and log a sample set. Wait for **Synced** and verify it appears after signing back in. Check Google separately if enabled.
 3. Use a different browser profile for a second account. It should have an empty log, templates and favorites. Add a different set and confirm both accounts retain their own history.
 4. Sign out and use Back. No workout should reappear. If an older installed copy opens the former UI, close and reopen it online to retire its offline cache. Avoid clearing unsynced logs.

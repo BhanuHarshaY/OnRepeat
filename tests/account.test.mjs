@@ -24,7 +24,7 @@ test('refuses to bundle server credentials', () => {
     /publishable key/,
   )
 })
-test('signed-out users see only authentication, verified members sync and log out', async (t) => {
+test('visitors can try an isolated sample, verified members sync and log out', async (t) => {
   const js = bundle({
     SUPABASE_URL: url,
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
@@ -130,7 +130,28 @@ test('signed-out users see only authentication, verified members sync and log ou
     }
   }
   w.eval(js)
-  await until(() => $('#account-form'))
+  await until(() => !$('#access h1'))
+  assert.equal($('#intro').hidden, false)
+  assert.equal($('#entry').hidden, true)
+  click('#try-set')
+  assert.equal($('#last-check').getAttribute('aria-label'), 'Complete')
+  assert.match($('#recall').textContent, /22 kg/)
+  click('#try-set')
+  assert.match($('#recall').textContent, /20 kg/)
+  assert.equal($('#last-check').getAttribute('aria-label'), 'Pending')
+  click('#intro-privacy')
+  assert.ok($('#sheet').open)
+  click('#privacy-close')
+  click('.pitch-actions [data-access=signup]')
+  assert.ok($('#login'))
+  assert.equal($('#intro').hidden, true)
+  assert.equal($('#entry').hidden, false)
+  click('#back-intro')
+  assert.equal($('#account-form'), null)
+  assert.equal($('#intro').hidden, false)
+  assert.deepEqual(calls, [])
+  click('.intro-actions [data-access=login]')
+  assert.ok($('#account-form'))
   assert.equal(verified, 0)
   assert.equal($('#app').childElementCount, 0)
   assert.equal($('[data-act=settings]'), null)

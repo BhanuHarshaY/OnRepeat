@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 145" fill="none">
+  <defs>
+    <linearGradient id="shaft" x2="0" y2="1">
+      <stop stop-color="#687998"/><stop offset=".18" stop-color="#d5e1f4"/><stop offset=".35" stop-color="white"/><stop offset=".55" stop-color="#abbad2"/><stop offset=".85" stop-color="#455372"/><stop offset="1" stop-color="#96a6be"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".15" y1="0" x2=".84" y2="1">
+      <stop stop-color="#687999"/><stop offset=".32" stop-color="#303d59"/><stop offset=".66" stop-color="#13213d"/><stop offset="1" stop-color="#081023"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" y1="0" x2=".95" y2=".98">
+      <stop stop-color="#475979"/><stop offset=".6" stop-color="#1c2945"/><stop offset="1" stop-color="#131f38"/>
+    </linearGradient>
+    <linearGradient id="blue" x2="0" y2="1">
+      <stop stop-color="#80adff"/><stop offset=".4" stop-color="#3468ff"/><stop offset="1" stop-color="#112d8c"/>
+    </linearGradient>
+    <pattern id="knurl" patternUnits="userSpaceOnUse" width="3" height="4">
+      <path d="M0 2 1.5 0 3 2 1.5 4Z" stroke="#38486a" stroke-width=".55" opacity=".65"/>
+    </pattern>
+    <filter id="shadow" x="-40%" y="-200%" width="180%" height="500%"><feGaussianBlur stdDeviation="4"/></filter>
+    <g id="head">
+      <path fill="url(#rim)" d="m-29-8 14-22 31-1 13 8 8 26-16 24-28 4-15-9Z"/>
+      <path fill="#52617e" d="m-29-8 14-22 14 8-13 22Z"/>
+      <path fill="#34425e" d="m-15-30 31-1 13 8-30 1Z"/>
+      <path fill="#16253f" d="m-29-8 15 8 7 31-15-9Z"/>
+      <path fill="url(#blue)" d="m-23-5 14-22 30-1 3 2-30 1-14 22 8 31-3-2Z"/>
+      <path fill="url(#face)" stroke="#61708d" stroke-width=".85" d="m-14 0 13-22 30-1 8 26-16 24-28 4Z"/>
+      <path fill="#0c1830" stroke="#42516b" d="m-9 1 11-19 23-1 7 22-13 20-23 3Z"/>
+      <path fill="#7387a9" opacity=".34" d="m-9 1 11-19 23-1-1 2-21 1L-7 3l3 23Z"/>
+      <g transform="translate(11 3) skewX(-9) rotate(-5)" stroke="#e0e9ff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M-9-5C-8-9-1-9-1-4-1 0-8 1-9 6h8M2-5c1-4 8-4 8 1C10 0 3 1 2 6h8"/>
+        <path d="M-4 11h8" stroke="#416ffa" stroke-width="2"/>
+      </g>
+    </g>
+    <g id="weight">
+      <use href="#head" x="-55"/>
+      <path fill="url(#shaft)" d="M-45-6H55V8H-45Z"/>
+      <path fill="url(#knurl)" d="M-29-6H34V8H-29Z"/>
+      <ellipse cx="-43" cy="1" rx="10" ry="12" fill="#1f304d"/>
+      <path d="M-42-9h9c5 4 5 16 0 20h-9c-6-4-6-16 0-20" fill="url(#shaft)" stroke="#415474" stroke-width=".7"/>
+      <use href="#head" x="55"/>
+    </g>
+  </defs>
+  <g opacity=".32" filter="url(#shadow)" fill="#284487">
+    <ellipse cx="128" cy="100" rx="96" ry="7"/>
+    <ellipse cx="206" cy="119" rx="92" ry="10"/>
+  </g>
+  <use href="#weight" transform="translate(117 58) rotate(-22) scale(.88)"/>
+  <use href="#weight" transform="translate(198 84) rotate(-20)"/>
+</svg>

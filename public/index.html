@@ -7,7 +7,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="referrer" content="no-referrer" />
     <meta name="apple-mobile-web-app-title" content="OnRepeat" />
-    <title>Sign in · OnRepeat</title>
+    <title>OnRepeat · Private workout tracker</title>
+    <meta
+      name="description"
+      content="Track sets, reps and weights in a private workout log. See what you lifted last time and reuse your favorite routines with OnRepeat."
+    />
     <link rel="manifest" href="app.webmanifest" />
     <link rel="icon" href="mark.svg" />
     <link rel="apple-touch-icon" href="icon.png" />
@@ -17,32 +21,165 @@
   </head>
   <body>
     <div id="gate">
-      <section class="signin">
-        <div class="wordmark"><img src="mark.svg" width="36" height="36" alt="" />OnRepeat</div>
-        <section id="access" aria-labelledby="auth-title">
-          <h1 id="auth-title">Sign in</h1>
-          <p role="status">Checking your session…</p>
-          <noscript>Enable JavaScript to sign in to OnRepeat.</noscript>
-        </section>
-        <div class="authfoot">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            aria-hidden="true"
-          >
-            <rect x="5" y="10" width="14" height="11" rx="3" />
-            <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg
-          >Private training log<span>·</span><button id="privacy" type="button">Privacy</button>
+      <div id="intro">
+        <noscript>Enable JavaScript to try the example and sign in to OnRepeat.</noscript>
+        <div class="intro-top intro-wrap">
+          <div class="wordmark"><img src="mark.svg" width="36" height="36" alt="" />OnRepeat</div>
+          <div class="intro-actions">
+            <a href="#how-it-works">How it works</a>
+            <button type="button" data-access="login">Sign in</button>
+            <button type="button" class="join" data-access="signup">Create account</button>
+          </div>
         </div>
-      </section>
-      <aside class="poster" aria-hidden="true">
-        <div class="ruler"></div>
-        <div class="poster-title">One rep<br />at a time<span>.</span></div>
-      </aside>
+        <main class="intro-wrap">
+          <div class="intro-hero">
+            <section class="pitch" aria-labelledby="pitch-title">
+              <div class="intro-kicker">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 10v4m3-7v10m3-12v14m8-14v14m3-12v10m3-7v4M8 12h8" /></svg
+                >Workout tracker
+              </div>
+              <h1 id="pitch-title">What did you lift<br /><em>last time?</em></h1>
+              <p>
+                OnRepeat keeps a private log of your sets, reps and weights. Open an exercise at the gym and
+                see exactly what you did last time.
+              </p>
+              <div class="pitch-actions">
+                <button class="start" data-access="signup" type="button">
+                  Start tracking
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+                </button>
+                <a href="#example"
+                  >Try the example
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7" /></svg
+                ></a>
+              </div>
+            </section>
+            <section id="example" tabindex="-1" aria-label="Interactive sample workout">
+              <div class="sample">
+                <div class="sample-art">
+                  <div class="sample-label">Sample workout</div>
+                  <img width="330" height="145" src="dumbbells.svg" alt="" />
+                </div>
+                <div class="sample-body">
+                  <h2>Dumbbell bench press</h2>
+                  <p class="sample-recall" id="recall" aria-live="polite">
+                    Last time <b>20 kg × 8 reps</b> per hand
+                  </p>
+                  <table aria-label="Example sets for dumbbell bench press">
+                    <thead>
+                      <tr>
+                        <th>Set</th>
+                        <th>Kg / hand</th>
+                        <th>Reps</th>
+                        <th>Done</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">1</th>
+                        <td>20</td>
+                        <td>8</td>
+                        <td><span class="sample-check" role="img" aria-label="Complete"></span></td>
+                      </tr>
+                      <tr>
+                        <th scope="row">2</th>
+                        <td>20</td>
+                        <td>8</td>
+                        <td><span class="sample-check" role="img" aria-label="Complete"></span></td>
+                      </tr>
+                      <tr>
+                        <th scope="row">3</th>
+                        <td>22</td>
+                        <td>8</td>
+                        <td>
+                          <span class="sample-check" role="img" aria-label="Pending" id="last-check"></span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <button id="try-set" type="button" aria-describedby="recall">
+                    Log set 3 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+          <section id="how-it-works" aria-labelledby="how-title">
+            <h2 id="how-title">How it works</h2>
+            <div class="walkthrough">
+              <section>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="10.5" cy="10.5" r="7.5" />
+                  <path d="m16 16 5 5M7 10.5h7m-3.5-3.5v7" />
+                </svg>
+                <h3>Pick your exercises</h3>
+                <p>
+                  Find a lift by muscle group or equipment in a library of 900+ exercises. Add your own if
+                  your gym uses a different machine.
+                </p>
+              </section>
+              <section>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="14" r="8" />
+                  <path d="M10 2h4m-2 4V2m0 12 3-3m3-3 2-2" />
+                </svg>
+                <h3>Log between sets</h3>
+                <p>
+                  Enter your weight in kg or lb, check off your reps and start a rest timer. Save details like
+                  the seat height on a machine.
+                </p>
+              </section>
+              <section>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5" />
+                </svg>
+                <h3>Repeat a workout</h3>
+                <p>
+                  Save a routine as a template. Next time, start with a fresh set list and use your previous
+                  weights to choose where to begin.
+                </p>
+              </section>
+            </div>
+          </section>
+        </main>
+        <footer class="intro-wrap intro-bottom">
+          <div class="wordmark"><img src="mark.svg" width="26" height="26" alt="" />OnRepeat</div>
+          <button id="intro-privacy" type="button">Privacy</button>
+          <button type="button" data-access="login">Sign in</button>
+        </footer>
+      </div>
+
+      <div id="entry" hidden>
+        <section class="signin">
+          <div class="auth-head">
+            <div class="wordmark"><img src="mark.svg" width="36" height="36" alt="" />OnRepeat</div>
+            <button type="button" id="back-intro" hidden>← Overview</button>
+          </div>
+          <section id="access" aria-labelledby="auth-title">
+            <h1 id="auth-title">Sign in</h1>
+            <p role="status">Checking your session…</p>
+          </section>
+          <div class="authfoot">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <rect x="5" y="10" width="14" height="11" rx="3" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg
+            >Private training log<span>·</span><button id="privacy" type="button">Privacy</button>
+          </div>
+        </section>
+        <aside class="poster" aria-hidden="true">
+          <div class="ruler"></div>
+          <div class="poster-title">One rep<br />at a time<span>.</span></div>
+        </aside>
+      </div>
     </div>
     <div id="app" hidden></div>
     <dialog id="sheet"></dialog>

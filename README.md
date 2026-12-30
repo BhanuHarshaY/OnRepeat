@@ -21,11 +21,11 @@ npm test
 node --env-file=.env.local build.cjs
 ```
 
-Serve the project root with Vercel development tooling and the equivalent development variables to exercise the API. A static preview of `dist/` can show the sign-in layout only. Use a dedicated development Supabase project. Avoid sharing production user data with previews.
+Serve the project root with Vercel development tooling and the equivalent development variables to exercise the API. A static preview of `dist/` can show the introduction, sample workout and account forms. Use a dedicated development Supabase project. Avoid sharing production user data with previews.
 
 ## Access and storage
 
-The only public page is the sign-in and registration interface, with account recovery and a privacy notice. The Vercel function requests the caller's identity from Supabase before delivering the library or an exercise image. PostgreSQL row-level security separately restricts reads, inserts and updates to the current owner with a confirmed email and active session. Administrators with privileged database access can read account records.
+Visitors can read the introduction, try a fictional set, open account forms and view the privacy notice. The example runs entirely in the page and never reads or saves workout data. The Vercel function requests the caller's identity from Supabase before delivering the library or an exercise image. PostgreSQL row-level security separately restricts reads, inserts and updates to the current owner with a confirmed email and active session. Administrators with privileged database access can read account records.
 
 The browser stores a sign-in session and buffers each user's edits in tab-scoped storage. A network connection is required to open the app. Wait for **Synced** before closing a tab or signing out. Conflicts can be resolved in Profile. JSON exports contain unencrypted personal data. Restoring an export replaces the signed-in user's log. The account snapshot limit is 5 MB.
 

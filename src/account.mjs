@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { repository } from './log.mjs'
 import { openReplica } from './replica.mjs'
 import { validator } from './validation.mjs'
+import { createIntro } from './intro.mjs'
 
 const $ = (s) => document.querySelector(s)
 const home = location.origin + '/'
@@ -11,6 +12,7 @@ let active = null,
   sessionToken = null,
   recovering = false
 let client
+const intro = createIntro({ show, privacy })
 function lock(clear = false) {
   clearTimeout(deadline)
   const old = active
@@ -26,6 +28,7 @@ function lock(clear = false) {
   document.title = 'Sign in · OnRepeat'
 }
 function waiting(message, retry = false) {
+  intro.form(false)
   $('#access').innerHTML =
     '<h1 id="auth-title">OnRepeat</h1><p role="status"></p>' +
     (retry
@@ -55,6 +58,7 @@ function show(mode = 'login', address = '', notice = '') {
   const login = mode === 'login',
     signup = mode === 'signup',
     recovery = mode === 'recover'
+  intro.form(!recovery)
   const password = login || signup || recovery
   const [title, caption, label] = {
     login: ['Welcome back', 'Sign in to your training log.', 'Sign in'],
@@ -85,6 +89,8 @@ function show(mode = 'login', address = '', notice = '') {
     message = $('#account-message')
   if (form.elements.email) form.elements.email.value = address
   message.textContent = notice
+  $('#access h1').tabIndex = -1
+  $('#access h1').focus({ preventScroll: true })
   if ($('#leave')) $('#leave').onclick = () => logout()
   for (const name of ['signup', 'login', 'forgot', 'link', 'code-entry']) {
     const button = $('#' + name)
@@ -299,6 +305,7 @@ function open(member, library) {
   $('#access').replaceChildren()
   $('#gate').hidden = true
   $('#app').hidden = false
+  window.scrollTo(0, 0)
   document.title = 'OnRepeat · Training log'
 }
 async function verify(session, version) {
@@ -311,7 +318,8 @@ async function verify(session, version) {
       notice = sessionStorage.getItem('onrepeat-signout-notice') || ''
       sessionStorage.removeItem('onrepeat-signout-notice')
     } catch {}
-    show('login', '', notice)
+    if (notice) show('login', '', notice)
+    else intro.overview()
     return
   }
   const current = active
@@ -373,6 +381,12 @@ function init() {
   client.auth.onAuthStateChange((event, session) => {
     if (signingOut) return
     const version = ++authVersion
+    // A visitor may already have opened registration while the SDK initialized.
+    if (event === 'INITIAL_SESSION' && !session && !active) {
+      if (!$('#account-form') && !$('#sheet').open) void verify(null, version)
+      else if ($('#sheet').open) intro.overview()
+      return
+    }
     if (!session) {
       recovering = false
       lock(true)
