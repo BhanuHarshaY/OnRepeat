@@ -2,7 +2,7 @@
 
 OnRepeat is a private workout log for the gym. When you open an exercise, you’ll see how much you lifted last time and how it felt, right above today’s sets.
 
-**[Try a sample set](https://onrepeat-strength.vercel.app/#example)** · [Open OnRepeat](https://onrepeat-strength.vercel.app/) · [Run it yourself](SETUP.md)
+**[Try a sample set](https://onrepeat-strength.vercel.app/#example)** · [Open OnRepeat](https://onrepeat-strength.vercel.app/) 
 
 The sample works without an account. Sign in to save your own workouts.
 
