@@ -1400,3 +1400,119 @@ h2,
     min-width: 0;
   }
 }
+
+/* The help button shares the header with sync status and Settings. */
+.bar .accounttools {
+  gap: 8px;
+}
+.bar [data-act='account'] {
+  margin-right: 4px;
+}
+.bar [data-act='help'] {
+  margin-right: 0;
+}
+.bar [data-act='help']:is(:hover, :focus-visible) {
+  color: var(--blue);
+  background: var(--tint);
+}
+dialog[open]:has(.help) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+dialog:has(.help) > .line {
+  flex: none;
+}
+.help {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.help-steps {
+  list-style: none;
+  counter-reset: step;
+  margin: 0 0 14px;
+  padding: 16px;
+  background: #f1f5ff;
+  border-radius: 14px;
+}
+.help-steps li {
+  position: relative;
+  padding-left: 34px;
+  counter-increment: step;
+}
+.help-steps li + li {
+  margin-top: 12px;
+}
+.help-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  font-size: 13px;
+  font-weight: 600;
+  color: white;
+  background: var(--blue);
+  border-radius: 50%;
+}
+.help details {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.help summary {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  min-height: 50px;
+  padding: 12px 3px;
+  font-weight: 550;
+  font-size: 15px;
+  line-height: 1.35;
+  outline-offset: -2px;
+}
+.help summary::-webkit-details-marker {
+  display: none;
+}
+.help details summary::after {
+  content: none;
+}
+.help summary svg:first-child {
+  color: var(--blue);
+}
+.help summary svg:last-child {
+  margin-left: auto;
+  color: var(--soft);
+}
+.help details[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.help details p {
+  margin: 0 6px 14px 32px;
+}
+.help b {
+  color: var(--ink);
+}
+@media (min-width: 891px) and (max-width: 1100px) {
+  .bar {
+    width: calc(100% - 40px);
+  }
+  .bar nav {
+    position: static;
+    transform: none;
+    gap: 16px;
+  }
+}
+@media (max-width: 440px) {
+  .bar .accounttools {
+    gap: 2px;
+  }
+  .bar #header-status {
+    max-width: clamp(62px, 100vw - 250px, 105px);
+  }
+  .help-steps {
+    padding: 13px;
+  }
+}

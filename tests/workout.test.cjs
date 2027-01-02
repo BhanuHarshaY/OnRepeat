@@ -269,3 +269,32 @@ assert.equal($('.motion').getAttribute('aria-label'), 'Play demonstration')
 click('motion')
 assert.equal($('.hero img').dataset.media, w.library.demos.leg.loop)
 w.close()
+
+for (const guided of [false, true]) {
+  mount(null, guided)
+  w.access.selectDay(today)
+  click('timer')
+  const running = w.access.session().running
+  for (const page of ['home', 'workout', 'history']) {
+    click(page)
+    const saved = read()
+    const headerHelp = $('.bar [data-act=help]')
+    assert.equal(headerHelp.getAttribute('aria-label'), 'How to use OnRepeat')
+    headerHelp.click()
+    assert($('#sheet').open)
+    assert.equal($('#sheet-title').textContent, 'How to use OnRepeat')
+    assert.equal(w.document.querySelectorAll('.help-steps li').length, 3)
+    assert.equal($('.help').textContent.includes('Weekly plan'), guided)
+    assert.match($('.help').textContent, /Only checked sets/)
+    assert.match($('.help').textContent, /Each hand/)
+    assert.match($('.help').textContent, /Sync now/)
+    $('.help summary').click()
+    assert($('.help details').open)
+    click('close')
+    assert.equal($('#sheet').open, false)
+    assert.equal(w.access.session().running, running)
+    assert.equal(read(), saved)
+    assert.equal($('nav .sel').textContent.toLowerCase(), page)
+  }
+  w.close()
+}

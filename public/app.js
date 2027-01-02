@@ -280,7 +280,7 @@ function logPage() {
 }
 function render() {
   if (signal.aborted) return
-  app.innerHTML = `<header><div class="bar">${button('today', '<img src="mark.svg" alt="">OnRepeat', 'brand')}${nav()}<div class="line accounttools">${account ? button('account', account.signedIn ? '<span id="header-status">' + esc(account.status) + '</span>' : 'Sign in', 'blue') : ''}${ico('settings', 'settings', 'Settings and backup')}</div></div></header>
+  app.innerHTML = `<header><div class="bar">${button('today', '<img src="mark.svg" alt="">OnRepeat', 'brand')}${nav()}<div class="line accounttools">${account ? button('account', account.signedIn ? '<span id="header-status">' + esc(account.status) + '</span>' : 'Sign in', 'blue') : ''}${ico('help', 'info', 'How to use OnRepeat')}${ico('settings', 'settings', 'Settings and backup')}</div></div></header>
  <main>${!storageOK ? '<p class="error">Storage is unavailable. Export your session before closing.</p>' : ''}${active() && day !== active() ? button('date', 'Return to running session · ' + fmt(active()), 'add', '', active()) : ''}${page === 'home' ? dashboard() : page === 'today' ? workout() : page === 'plan' ? plan() : logPage()}</main>`
   tick()
   bindSwipe()
@@ -313,7 +313,8 @@ const ticker = setInterval(tick, 500)
 function modal(title, html, mode = '') {
   if (signal.aborted) return
   view = mode
-  sheet.innerHTML = '<div class="line"><h2>' + title + '</h2>' + ico('close', 'x', 'Close') + '</div>' + html
+  sheet.innerHTML =
+    '<div class="line"><h2 id="sheet-title">' + title + '</h2>' + ico('close', 'x', 'Close') + '</div>' + html
   if (!sheet.open) sheet.showModal()
   sheet.scrollTop = 0
   account.images(sheet)
@@ -408,6 +409,85 @@ function snapshot(source) {
   }
   return data
 }
+function showHelp() {
+  const topics = [
+    [
+      'library',
+      'Find or create an exercise',
+      'Filter <b>Library</b> by muscle group or equipment. Tap a thumbnail for instructions or the star to save a favorite. If a machine is missing, choose <b>Custom exercise</b>, fill in the details and tap <b>Create and select</b>. Confirm with <b>Add</b> at the bottom.',
+    ],
+    [
+      'today',
+      'Enter weights, reps or time',
+      'Check the label above the weight column. For two 15 kg dumbbells tracked as <b>Each hand</b>, enter <b>15</b>. For <b>Assistance</b>, enter the weight the machine takes off. Tap the column heading to switch between kg and lb.',
+      'Tap the pencil to change how you track an exercise or record the seat setting. Tap a set number for set type, effort or cardio details such as distance and incline.',
+    ],
+    [
+      'play',
+      'View technique or skip ahead',
+      'Tap <b>Technique</b> for instructions, muscles worked and a demonstration when available. Use the play or pause button to switch between motion and a still.',
+      'Swipe right to complete the exercise or left to go back. To come back later without marking every set done, tap <b>Skip for now</b>. Use <b>Edit order</b> to jump to another exercise or rearrange the list.',
+    ],
+    [
+      'timer',
+      'Use workout and rest timers',
+      'Tap the clock in <b>Workout</b> to time your session. You can pause it or log sets without starting it.',
+      'Checking a set starts a rest countdown when automatic rest is on. Tap the pencil to change rest time for one exercise, or switch off <b>Automatic rest timer</b> in Settings.',
+    ],
+    [
+      'list',
+      'Repeat a workout or save a template',
+      'On <b>Home</b>, choose <b>Repeat</b> to add exercises with checked sets from your last logged workout to the selected day.',
+      'For a routine you use often, tap <b>Save as template</b> in Workout and give it a name. Select it under <b>My templates</b> on Home. You’ll start with fresh, unchecked sets.',
+    ],
+    [
+      'history',
+      'Review or correct a workout',
+      'Open <b>History</b> and expand a date to see your sets. Choose <b>View session</b>, then <b>Reopen session</b> if you already finished it. Correct the entries, check the sets you did and finish again.',
+      'When you repeat a weighted exercise, <b>Last time</b> shows your previous sets for that load type.',
+    ],
+    [
+      'profile',
+      'Sync, back up or sign out',
+      'Wait for <b>Synced</b> before closing the tab or switching devices. Open <b>Profile</b> to check sync, try <b>Sync now</b> or sign out on this device.',
+      'Tap the sliders beside the info button to open <b>Settings</b> and export or restore a backup. The file includes your workout history and notes, so keep it private.',
+    ],
+  ]
+  if (guided()) {
+    topics.push([
+      'plan',
+      'Change your weekly plan',
+      'Open <b>Weekly plan</b> on Home. Use the arrows next to a day to swap two workouts or the pencil to choose a different workout for one day.',
+    ])
+  }
+  modal(
+    'How to use OnRepeat',
+    `<section class="help">
+      <ol class="help-steps">
+        <li><b>Choose a day.</b> ${
+          guided()
+            ? 'Open your planned workout from <b>Home</b>. Use <b>Library</b> to add exercises.'
+            : 'On <b>Home</b>, check the date. Open <b>Library</b>, select exercises in order and tap <b>Add</b> at the bottom.'
+        }</li>
+        <li><b>Log each set.</b> In <b>Workout</b>, enter weight and reps or time. Check the box after each set. <b>Complete</b> checks every set and opens the next exercise.</li>
+        <li><b>Save the workout.</b> Tap <b>Finish</b>, then <b>Save and finish</b>. Only checked sets count in <b>History</b>.</li>
+      </ol>
+      ${topics
+        .map(
+          ([symbol, label, ...paragraphs]) =>
+            `<details><summary>${icon(symbol, 18)}<span>${label}</span>${icon('down', 17)}</summary>
+          ${paragraphs.map((text) => '<p>' + text + '</p>').join('')}</details>`,
+        )
+        .join('')}
+    </section>`,
+    'help',
+  )
+  for (const topic of sheet.querySelectorAll('.help details')) {
+    topic.ontoggle = () => {
+      if (topic.open) topic.scrollIntoView?.({ block: 'nearest' })
+    }
+  }
+}
 function settings() {
   modal(
     'Settings',
@@ -452,6 +532,8 @@ function complete(s, e) {
   render()
 }
 function handle(action, v) {
+  if (action === 'help') return showHelp()
+  if (action === 'close') return closeSheet()
   if (action === 'motion') return toggleDemos()
   if (trainingAction(action, v)) return
   if (!guided() && ['plan', 'swap', 'doswap', 'choose', 'chooseplan'].includes(action)) return
@@ -459,9 +541,6 @@ function handle(action, v) {
     e = current(),
     i = Number(v)
   switch (action) {
-    case 'close':
-      closeSheet()
-      return
     case 'workout':
       selectDay(day)
       return

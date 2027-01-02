@@ -43,7 +43,7 @@ function waiting(message, retry = false) {
 }
 function privacy() {
   const sheet = $('#sheet')
-  sheet.innerHTML = `<h2>Privacy on OnRepeat</h2>
+  sheet.innerHTML = `<h2 id="sheet-title">Privacy on OnRepeat</h2>
  <p>Your email identifies your account. Your workout history, templates, preferences and exercise notes sync to Supabase. Other members can’t browse your log.</p>
  <p>The site runs on Vercel. The operator and authorized infrastructure administrators can access stored data. Avoid entering medical details in exercise notes.</p>
  <p>Your browser saves your sign-in session and keeps a temporary workout copy for this tab. Wait for sync and sign out before leaving a shared device. Any files you export stay on your device.</p>
