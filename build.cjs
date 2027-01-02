@@ -7,10 +7,14 @@ for (const [key, row] of Object.entries(library.moves)) {
   if (!/^[a-zA-Z0-9_-]+$/.test(key) || /[<>"\x00]/.test(row[0] + row[6]))
     throw Error('Invalid catalog label ' + key)
 }
-for (const [id, files] of Object.entries(library.demos)) {
+for (const [id, { still, loop }] of Object.entries(library.demos)) {
   if (!library.moves[id]) throw Error('Unknown demo ' + id)
-  for (const f of files)
-    if (!/^demo\/\d+\.(png|jpe?g)$/.test(f) || !fs.existsSync('library/' + f)) throw Error('Missing ' + f)
+  for (const f of [still, loop])
+    if (
+      !/^demo\/(movepedia|robin)\/[a-zA-Z0-9_-]+\.(png|jpg|gif|webp)$/.test(f) ||
+      !fs.existsSync('library/' + f)
+    )
+      throw Error('Missing ' + f)
 }
 // Only landing page and login assets belong in the static output. Never copy the whole source tree.
 fs.rmSync('dist', { recursive: true, force: true })

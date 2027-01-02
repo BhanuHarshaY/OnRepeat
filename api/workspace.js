@@ -1,7 +1,7 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const library = require('../library')
-const media = new Set(Object.values(library.demos).flat())
+const media = new Set(Object.values(library.demos).flatMap(({ still, loop }) => [still, loop]))
 
 // Supabase verifies the bearer token. The RPC checks the session against auth.sessions.
 // Neither the member nor the media path can be supplied as an arbitrary owner or file.
@@ -41,7 +41,10 @@ module.exports = async function workspace(req, res) {
       return fail(401)
     if (image) {
       const bytes = await fs.readFile(path.join(process.cwd(), 'library', image))
-      res.setHeader('Content-Type', image.endsWith('.png') ? 'image/png' : 'image/jpeg')
+      res.setHeader(
+        'Content-Type',
+        'image/' + (image.endsWith('.jpg') ? 'jpeg' : path.extname(image).slice(1)),
+      )
       return res.status(200).send(bytes)
     }
     return res.status(200).json(check === '1' ? { member } : { member, library })

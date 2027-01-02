@@ -1,8 +1,7 @@
 const { moves, plans, week } = require('./moves')
 const catalogRows = require('./catalog')
-const demos = require('./demos')
+const demosFor = require('./demos')
 // Preserve old identifiers and set targets so existing histories and plans remain readable.
-const originalIDs = new Set(Object.keys(moves))
 const equipmentTypes = [
   'Machine',
   'Plate-loaded',
@@ -248,11 +247,10 @@ module.exports = {
   moves,
   plans,
   week,
-  demos,
+  demos: demosFor(moves),
   metadata,
   equipmentTypes,
   groups,
   loads,
   setKinds,
-  originals: [...originalIDs],
 }

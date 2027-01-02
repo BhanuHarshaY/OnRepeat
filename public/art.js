@@ -54,214 +54,48 @@ function anatomy(id) {
   }
   return `<svg role="img" aria-label="Front and back muscle groups" viewBox="0 0 208 203" width="142" height="142">${body(false)}<g transform="translate(108 0)">${body(true)}</g></svg>`
 }
-// Original side-view movement diagrams available even before photos have cached.
-function drawing(id, end = false) {
-  const ink = '#192747',
-    blue = '#3658ee',
-    skin = '#c78863',
-    steel = '#8591a5'
-  let scene = ''
-  function line(points, w, c) {
-    scene +=
-      '<polyline points="' +
-      points +
-      '" stroke="' +
-      c +
-      '" stroke-width="' +
-      w +
-      '" fill="none" stroke-linejoin="round" stroke-linecap="round"/>'
-  }
-  function dot(x, y, r, c) {
-    scene += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + c + '"/>'
-  }
-  function person(head, shoulder, hip, knee, foot, elbow, hand, farLeg = '', farArm = '') {
-    if (farLeg) line(hip + ' ' + farLeg, 12, '#687790')
-    if (farArm) line(shoulder + ' ' + farArm, 9, '#ab7159')
-    line(shoulder + ' ' + head, 10, skin)
-    line(hip + ' ' + knee + ' ' + foot, 14, ink)
-    line(hip + ' ' + shoulder, 27, blue)
-    line(shoulder + ' ' + elbow + ' ' + hand, 9, skin)
-    line(shoulder + ' ' + shoulder, 13, blue)
-    const [x, y] = head.split(' ').map(Number)
-    dot(x, y, 13, skin)
-    line(x - 10 + ' ' + (y - 4) + ' ' + (x - 5) + ' ' + (y - 10) + ' ' + (x + 9) + ' ' + (y - 9), 10, ink)
-  }
-  const machine = (p, w = 6) => line(p, w, steel),
-    pad = (p) => line(p, 12, ink)
-  line('60 186 300 186', 2, '#cdd3df')
-  if (id === 'assistPull' || id === 'assistChin') {
-    machine('94 180 259 180 259 15 175 15')
-    machine('224 17 224 178', 4)
-    pad('142 15 211 15')
-    const y = end ? 0 : 35
-    pad('142 ' + (134 + y) + ' 206 ' + (134 + y))
-    machine('206 ' + (134 + y) + ' 224 ' + (134 + y))
-    person(
-      '165 ' + (23 + y),
-      '164 ' + (47 + y),
-      '163 ' + (92 + y),
-      '177 ' + (120 + y),
-      '132 ' + (124 + y),
-      end ? '193 62' : '180 48',
-      '177 15',
-    )
-  } else if (id === 'isoPull') {
-    machine('89 178 279 178 279 34 238 34')
-    machine('132 124 132 178')
-    pad('107 119 175 119')
-    pad('184 94 213 94')
-    const hand = end ? '180 79' : '177 12'
-    machine('255 34 ' + hand)
-    dot(235, end ? 48 : 28, 17, ink)
-    dot(235, end ? 48 : 28, 6, steel)
-    person('133 42', '133 68', '143 106', '201 111', '209 170', end ? '160 103' : '155 40', hand)
-  } else if (id === 'rotary') {
-    machine('82 181 267 181 267 45 232 45')
-    machine('165 121 165 179')
-    pad('126 122 204 122')
-    pad('119 173 210 173')
-    const a = end ? 23 : 0
-    line('163 110 163 63', 36, blue)
-    line('146 61 181 61', 17, blue)
-    line('149 111 137 122 136 161', 14, ink)
-    line('176 111 189 122 190 161', 14, ink)
-    line('145 61 ' + (124 + a) + ' 87 ' + (135 + a) + ' 67', 10, skin)
-    line('183 61 ' + (203 + a) + ' 87 ' + (192 + a) + ' 67', 10, skin)
-    dot(163 + a / 3, 34, 15, skin)
-    line(151 + a / 3 + ' 30 ' + (157 + a / 3) + ' 21 ' + (174 + a / 3) + ' 22', 9, ink)
-    machine(135 + a + ' 64 ' + (135 + a) + ' 87 ' + (192 + a) + ' 87 ' + (192 + a) + ' 64', 5)
-    line('115 43 102 49 111 54', 3, blue)
-    line('103 49 116 46 129 45', 3, blue)
-  } else if (id === 'leg') {
-    machine('65 178 293 178 293 45 165 173')
-    machine('151 165 281 35', 9)
-    pad('73 83 129 154 159 154')
-    pad(end ? '239 23 283 74' : '204 59 248 110')
-    person(
-      '104 67',
-      '112 94',
-      '146 138',
-      end ? '195 86' : '177 74',
-      end ? '252 50' : '218 90',
-      '110 129',
-      '136 150',
-    )
-  } else if (id === 'bird' || id === 'plank') {
-    const b = id === 'bird'
-    person(
-      '253 102',
-      '222 101',
-      b ? '141 101' : '150 126',
-      b ? '141 175' : '97 149',
-      b ? '82 175' : '46 177',
-      b ? '222 139' : '225 176',
-      b ? '223 176' : '271 176',
-      b ? '93 102 42 101' : '',
-      b ? '265 88 310 84' : '',
-    )
-  } else if (id === 'bug') {
-    person(
-      '72 164',
-      '98 164',
-      '176 164',
-      '175 105',
-      '234 104',
-      '98 120',
-      '96 77',
-      '241 150 304 153',
-      '64 132 19 124',
-    )
-  } else if (['easy', 'warm', 'cool', 'walk', 'jog', 'elliptical'].includes(id)) {
-    machine('83 179 270 179 257 52 231 52')
-    pad('95 173 260 173')
-    person(
-      '179 31',
-      '175 58',
-      '164 110',
-      '201 135',
-      '221 166',
-      '194 91',
-      '218 71',
-      '142 142 112 164',
-      '143 80 125 62',
-    )
-  } else if (id === 'bike') {
-    dot(220, 147, 33, steel)
-    dot(220, 147, 24, '#ebeefa')
-    machine('111 179 261 179 224 155 245 79 224 79')
-    machine('151 104 175 175')
-    pad('123 106 166 106')
-    person('196 32', '182 52', '147 94', '197 113', '172 163', '215 89', '239 79', '178 139 200 149')
-  } else if (['gentle', 'stretch', 'erg'].includes(id)) {
-    person('184 91', '164 105', '120 164', '188 164', '254 164', '204 134', '235 144')
-    machine('88 178 272 178')
-  } else if (id === 'tri') {
-    machine('240 178 240 19 202 19')
-    line('202 19 ' + (end ? '179 124' : '198 81'), 3, ink)
-    person(
-      '162 29',
-      '157 55',
-      '149 105',
-      '161 140',
-      '153 177',
-      '166 88',
-      end ? '179 124' : '198 81',
-      '130 142 117 178',
-    )
-  } else {
-    machine('89 178 267 178 267 40 238 40')
-    machine('143 123 143 178')
-    pad('114 120 183 120')
-    if (id === 'row') pad('193 62 193 91')
-    else if (id !== 'lat') pad('110 59 110 117')
-    const [elbow, hand] = {
-      chest: end ? ['189 60', '231 60'] : ['136 90', '173 62'],
-      lat: end ? ['166 105', '185 70'] : ['164 43', '177 9'],
-      shoulder: end ? ['147 42', '149 9'] : ['176 84', '177 45'],
-      row: end ? ['125 97', '173 82'] : ['202 70', '244 70'],
-      curl: ['155 94', '187 108'],
-      bi: end ? ['176 89', '169 47'] : ['176 89', '213 114'],
-    }[id] || ['161 92', '190 98']
-    if (id === 'lat') line('253 8 174 8 ' + hand, 3, ink)
-    if (id === 'bi') pad('151 76 190 104')
-    person(
-      id === 'row' ? '173 39' : '146 40',
-      id === 'row' ? '160 66' : '140 67',
-      '143 106',
-      '202 111',
-      id === 'curl' && !end ? '257 125' : '210 170',
-      elbow,
-      hand,
-    )
-    if (id === 'curl') dot(end ? 199 : 250, end ? 159 : 134, 11, steel)
-    else {
-      machine('267 42 ' + hand, 4)
-      dot(...hand.split(' ').map(Number), 5, ink)
-    }
-  }
-  return (
-    '<svg class="pose" viewBox="0 0 360 204" role="img" aria-label="' +
-    moves[id][0] +
-    ' movement diagram">' +
-    scene +
-    '</svg>'
-  )
-}
-function hasDrawing(id) {
-  return (
-    ['rotary', 'assistPull', 'assistChin', 'isoPull'].includes(id) ||
-    (originalIDs.has(id) && !['gentle', 'stretch', 'erg'].includes(id))
-  )
-}
-function visual(id, n = 0) {
-  const src = demos[id]?.[n] || demos[id]?.[0]
-  const pose = hasDrawing(id)
+
+// Thumbnails never animate. The motion preference lasts only for the signed-in session.
+let animateDemos = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+function visual(id, thumbnail = false) {
+  const demo = demos[id]
+  const map =
+    '<div class="map">' + anatomy(id) + (thumbnail ? '' : '<b>' + esc(metadata[id].group) + '</b>') + '</div>'
+  if (!demo) return '<div class="visual">' + map + '</div>'
+  const play = !thumbnail && animateDemos
+  const file = play ? demo.loop : demo.still
+  const fallback = play ? ' data-still="' + esc(demo.still) + '"' : ''
   return (
     '<div class="visual">' +
-    (pose
-      ? drawing(id, !!n)
-      : '<div class="map">' + anatomy(id) + '<b>' + metadata[id].group + '</b></div>') +
-    (src ? '<img data-media="' + esc(src) + '" alt="' + moves[id][0] + ' demonstration">' : '') +
-    '</div>'
+    map +
+    '<img data-media="' +
+    esc(file) +
+    '"' +
+    fallback +
+    ' alt="' +
+    (thumbnail ? '' : esc(moves[id][0]) + ' demonstration') +
+    '"></div>'
   )
+}
+function motionControl(id) {
+  if (!demos[id]) return ''
+  return ico(
+    'motion',
+    animateDemos ? 'pause' : 'play',
+    animateDemos ? 'Show still image' : 'Play demonstration',
+    'motion',
+    id,
+  )
+}
+function toggleDemos() {
+  animateDemos = !animateDemos
+  for (const control of document.querySelectorAll('[data-act="motion"]')) {
+    const id = control.dataset.v
+    const frame = control.closest('.demonstration')
+    frame.querySelector('.visual').outerHTML = visual(id)
+    const focused = document.activeElement === control
+    control.outerHTML = motionControl(id)
+    if (focused) frame.querySelector('.motion').focus({ preventScroll: true })
+    account.images(frame)
+  }
 }

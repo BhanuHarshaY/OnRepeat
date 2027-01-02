@@ -18,7 +18,7 @@ I built the first version around my weekly plan. My brothers already had their o
 
 ## Logging a workout
 
-1. **Pick your exercises.** Search 944 exercises by name, muscle group or equipment. Star your favorites or add a custom exercise.
+1. **Pick your exercises.** Search 944 exercises by name, muscle group or equipment. Tap a thumbnail to see the movement, muscles worked and instructions. Star your favorites or add a custom exercise.
 2. **Log each set.** Enter the reps and the weight you lifted in kg or lb. Check off the set to start the rest timer. Swipe right to finish the exercise.
 3. **Save a routine.** Choose **Save as template** to keep the exercise order and rep targets. Next time, the sets start unchecked with your previous weights filled in.
 
@@ -62,4 +62,9 @@ To refresh the imported exercises, download `dist/exercises.json` from Free Exer
 
 ## Credits
 
-The exercise library adapts [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) and adds machine-specific entries. Exercise cards use original drawings, muscle maps and [licensed exercise images](library/CREDITS.md). See the [font license](public/font-license.txt).
+The exercise library adapts [Free Exercise DB](https://github.com/yuhonas/free-exercise-db) and adds machine-specific entries. The library includes demonstrations for 673 exercises. Each workout card has a control to switch between the animation and a still image where available. Exercises without a matching demonstration show a muscle map.
+
+- [Movepedia](https://github.com/HediBannour/free-exercise-db-animations), TalktoFit 3D exercises, human-muscle-rig, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- © 2026 Robin Jüngerich · [Exercise Animations](https://github.com/RobinJue/free-exercise-animations) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+[Media credits and import instructions](library/CREDITS.md) · [Font license](public/font-license.txt)

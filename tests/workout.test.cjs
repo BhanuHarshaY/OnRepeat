@@ -4,7 +4,7 @@ const { JSDOM } = require('jsdom'),
 const data = (f) =>
   f === 'config.js' ? 'window.cloud=true;window.bundled=[]' : fs.readFileSync('public/' + f, 'utf8')
 let dom, w, $, click, read, code
-function mount(log, guided = true) {
+function mount(log, guided = true, reducedMotion = false) {
   if (dom) dom.window.close()
   dom = new JSDOM(data('index.html'), { url: 'https://example.org', runScripts: 'outside-only' })
   w = dom.window
@@ -15,6 +15,7 @@ function mount(log, guided = true) {
     this.open = true
   }
   w.scrollTo = () => {}
+  w.matchMedia = (query) => ({ matches: reducedMotion && query === '(prefers-reduced-motion: reduce)' })
   w.structuredClone = structuredClone
   const { workoutSource } = require('../src/build.cjs')
   w.validator = require('../src/validation.mjs').validator
@@ -234,4 +235,37 @@ assert.equal(w.access.session().items[0].sets[0].distance, 4.5)
 console.log(
   'Freestyle, custom exercise, machine loads, set details, template replay and account isolation passed.',
 )
+w.close()
+
+mount()
+w.access.selectDay(today)
+const beforeMotion = read()
+assert.equal($('.hero img').dataset.media, w.library.demos.leg.loop)
+click('motion')
+assert.equal($('.hero img').dataset.media, w.library.demos.leg.still)
+click('guide')
+assert.equal($('#sheet .technique img').dataset.media, w.library.demos.leg.still)
+$('#sheet .motion').click()
+assert.equal($('#sheet .technique img').dataset.media, w.library.demos.leg.loop)
+assert.equal($('.hero img').dataset.media, w.library.demos.leg.loop)
+assert.equal(read(), beforeMotion)
+click('close')
+click('add')
+assert($('.thumb img'))
+for (const img of w.document.querySelectorAll('.thumb img')) assert.match(img.dataset.media, /\.(png|jpg)$/)
+click('preview', 'warm')
+assert.match($('#sheet .demo-note').textContent, /incline/)
+click('backPicker')
+search('torso rotation machine')
+click('preview', 'rotary')
+assert.equal($('#sheet .motion'), null)
+assert($('#sheet .focus svg'))
+w.close()
+
+mount(null, true, true)
+w.access.selectDay(today)
+assert.equal($('.hero img').dataset.media, w.library.demos.leg.still)
+assert.equal($('.motion').getAttribute('aria-label'), 'Play demonstration')
+click('motion')
+assert.equal($('.hero img').dataset.media, w.library.demos.leg.loop)
 w.close()

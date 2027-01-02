@@ -182,10 +182,10 @@ function card(e, s) {
       ? 'Duration in minutes'
       : `Target <b>${summary(e)}</b>`
   return `<article id="card">
- <button class="hero" data-act="guide" aria-label="How to do ${name}">
- ${visual(id, id === 'leg' ? 1 : 0)}
+ <div class="demonstration"><button class="hero" data-act="guide" aria-label="How to do ${name}">
+ ${visual(id)}
  <span class="tag">${e.done ? icon('check', 14) + ' Done' : pad(s.index + 1) + ' / ' + pad(s.items.length)}</span>
- <span class="guide">${icon('info', 16)} Technique</span></button>
+ <span class="guide">${icon('info', 16)} Technique</span></button>${motionControl(id)}</div>
  <section class="inside"><div class="line"><h2>${button('guide', name)}</h2>${ico('note', 'edit', 'Machine settings and notes', e.note ? 'blue' : '')}</div>
  <div class="hint">${hint}${comf && prev?.d !== comf.d ? '<br>Last comfortable <b>' + lastLine(comf, u) + '</b>' : ''}</div>
  <div class="line tools">${button('note', icon('settings', 15) + loadFor(e) + ' · ' + rest + 's', 'blue')}<small>Tap a set number for details</small></div>
@@ -321,11 +321,12 @@ function modal(title, html, mode = '') {
 function closeSheet() {
   sheet.close()
   sheet.innerHTML = ''
+  account.images(sheet)
   view = ''
 }
 function details(preview) {
   const id = preview || current().id,
-    pair = demos[id]?.length > 1 || hasDrawing(id),
+    demo = demos[id],
     [name, , , , , , focus, tips] = moves[id]
   const old = historyDates()
     .filter((d) => d < day)
@@ -334,7 +335,8 @@ function details(preview) {
     .slice(0, 6)
   modal(
     name,
-    `<div class="pair ${!pair ? 'single' : ''}">${visual(id)}${pair ? visual(id, 1) : ''}</div>
+    `${demo ? `<div class="demonstration technique">${visual(id)}${motionControl(id)}</div>` : ''}
+ ${demo?.note ? '<p class="demo-note">' + esc(demo.note) + '</p>' : ''}
  <div class="line focus"><div><div class="eyebrow">Muscles worked</div><h3>${focus}</h3></div>${anatomy(id)}</div>
  <h3>How to do it</h3><ol>${tips
    .split('|')
@@ -415,7 +417,10 @@ function settings() {
  ${account ? button('account', 'Account &amp; sync <small id="account-status">' + esc(account.status) + '</small>', 'option') : ''}
  <h3>Workout data</h3><p>Workouts sync to your account. Exported files contain your private notes and history. Keep them on a device you trust.</p>
  ${button('export', 'Export backup' + icon('download'), 'option')}${button('import', 'Restore backup' + icon('next'), 'option')}
- <h3>About OnRepeat</h3><p>Exercise data from <a target="_blank" rel="noreferrer" href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a>. <a href="https://github.com/BhanuHarshaY/OnRepeat/blob/main/library/CREDITS.md" target="_blank" rel="noreferrer">Image credits and licenses</a>. Machines may vary. Stop if a movement hurts or you feel unwell.</p>`,
+ <h3>About OnRepeat</h3><p>Exercise data from <a target="_blank" rel="noreferrer" href="https://github.com/yuhonas/free-exercise-db">Free Exercise DB</a>. <a href="https://github.com/BhanuHarshaY/OnRepeat/blob/main/library/CREDITS.md" target="_blank" rel="noreferrer">Image credits and licenses</a>.</p>
+ <p class="credits"><a href="https://github.com/HediBannour/free-exercise-db-animations" target="_blank" rel="noreferrer">Movepedia</a>, TalktoFit 3D exercises, human-muscle-rig, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a><br>
+ © 2026 Robin Jüngerich · <a href="https://github.com/RobinJue/free-exercise-animations" target="_blank" rel="noreferrer">Exercise Animations</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
+ <p>Machines may vary. Stop if a movement hurts or you feel unwell.</p>`,
   )
 }
 function pause(s) {
@@ -447,6 +452,7 @@ function complete(s, e) {
   render()
 }
 function handle(action, v) {
+  if (action === 'motion') return toggleDemos()
   if (trainingAction(action, v)) return
   if (!guided() && ['plan', 'swap', 'doswap', 'choose', 'chooseplan'].includes(action)) return
   const s = session(),

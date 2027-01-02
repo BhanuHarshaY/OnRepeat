@@ -32,7 +32,10 @@ test('the sign-in build contains no private catalog and requires public configur
   assert.throws(() => bundle({}), /SUPABASE_URL/)
   const result = bundle(env)
   for (const source of [result, readFileSync('public/index.html', 'utf8')]) {
-    assert.doesNotMatch(source, /Torso rotation machine|Leverage_Iso_Row|Assisted pull-up|demo\/68\.png/)
+    assert.doesNotMatch(
+      source,
+      /Torso rotation machine|Leverage_Iso_Row|Assisted pull-up|demo\/movepedia|demo\/robin/,
+    )
   }
   const config = require('../vercel.json')
   assert.equal(config.outputDirectory, 'dist')
@@ -50,7 +53,7 @@ test('unverified requests never receive library or media data', async (t) => {
   assert.equal((await call({ headers: { ...headers, 'sec-fetch-site': 'cross-site' } })).code, 403)
   assert.equal((await call({ headers, query: { image: 'not-a-library-image' } })).code, 404)
   assert.equal((await call({ headers })).code, 401)
-  assert.equal((await call({ headers, query: { image: 'demo/68.png' } })).code, 401)
+  assert.equal((await call({ headers, query: { image: library.demos.lat.loop } })).code, 401)
   for (const result of [null, {}, { id: 'a', email: 'expired@example.test', expires: 1 }]) {
     fetch.mock.mockImplementation(async () => Response.json(result))
     const res = await call({ headers })
@@ -83,7 +86,16 @@ test('workspace uses only the verified database identity and serves known media'
   assert.deepEqual(result.body.member, member)
   assert.equal(result.body.library, library)
   assert.deepEqual((await call({ headers, query: { check: '1' } })).body, { member })
-  const photo = await call({ headers, query: { image: 'demo/68.png' } })
-  assert.equal(photo.headers['Content-Type'], 'image/png')
-  assert.ok(Buffer.isBuffer(photo.body))
+  for (const [image, mime] of [
+    [library.demos.lat.loop, 'image/webp'],
+    [library.demos.lat.still, 'image/jpeg'],
+    [library.demos.donkey.loop, 'image/gif'],
+    [library.demos.donkey.still, 'image/png'],
+  ]) {
+    const result = await call({ headers, query: { image } })
+    assert.equal(result.headers['Content-Type'], mime)
+    assert.deepEqual(result.body, readFileSync('library/' + image))
+  }
+  for (const image of ['demo/68.png', 'demo/../moves.js', library.demos.warm.note, [library.demos.lat.loop]])
+    assert.equal((await call({ headers, query: { image } })).code, 404)
 })

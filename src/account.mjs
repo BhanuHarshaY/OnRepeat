@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { repository } from './log.mjs'
 import { openReplica } from './replica.mjs'
 import { validator } from './validation.mjs'
+import { mediaLoader } from './media.mjs'
 import { createIntro } from './intro.mjs'
 
 const $ = (s) => document.querySelector(s)
@@ -244,32 +245,8 @@ async function request(token, params = '', signal) {
   if (!response.ok) throw Object.assign(new Error('Unavailable'), { status: response.status })
   return response
 }
-function images(ctx, root) {
-  for (const img of root.querySelectorAll('[data-media]')) {
-    const file = img.dataset.media
-    if (!ctx.images.has(file)) {
-      const result = request(sessionToken, '?image=' + encodeURIComponent(file), ctx.controller.signal)
-        .then((response) => response.blob())
-        .then((blob) => {
-          if (active !== ctx) return
-          const url = URL.createObjectURL(blob)
-          ctx.controller.signal.addEventListener('abort', () => URL.revokeObjectURL(url), { once: true })
-          return url
-        })
-        .catch((error) => {
-          ctx.images.delete(file)
-          if (active === ctx && [401, 403].includes(error.status))
-            logout('Your session ended. Please sign in again.')
-        })
-      ctx.images.set(file, result)
-    }
-    ctx.images.get(file).then((url) => {
-      if (url && active === ctx && img.isConnected) img.src = url
-    })
-  }
-}
 function open(member, library) {
-  const ctx = { member, status: 'Connecting…', controller: new AbortController(), images: new Map() }
+  const ctx = { member, status: 'Connecting…', controller: new AbortController() }
   active = ctx
   const account = {
     signedIn: true,
@@ -279,7 +256,11 @@ function open(member, library) {
       return ctx.status
     },
     show: () => profile(ctx),
-    images: (root) => images(ctx, root),
+    images: mediaLoader(
+      (file) => request(sessionToken, '?image=' + encodeURIComponent(file), ctx.controller.signal),
+      ctx.controller.signal,
+      () => logout('Your session ended. Please sign in again.'),
+    ),
     record: (data) => active === ctx && ctx.replica.record(data),
   }
   ctx.ui = mountWorkout(library, account, ctx.controller.signal)

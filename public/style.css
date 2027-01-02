@@ -347,7 +347,6 @@ dialog {
   justify-content: center;
   background: #f0f2f6;
 }
-.pose,
 .visual img {
   width: 100%;
   height: 100%;
@@ -359,10 +358,6 @@ dialog {
   position: absolute;
   inset: 0;
   opacity: 0;
-  mix-blend-mode: multiply;
-}
-.visual:has(.loaded) .pose {
-  visibility: hidden;
 }
 .visual img.loaded {
   opacity: 1;
@@ -669,18 +664,32 @@ dialog .primary {
 .choices {
   margin-top: 12px;
 }
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+.demonstration {
+  position: relative;
 }
-.pair.single {
-  display: block;
-}
-.pair .visual {
-  height: 150px;
-  border-radius: 10px;
+.technique {
+  height: clamp(190px, 32dvh, 300px);
+  border-radius: 14px;
   overflow: hidden;
+}
+.demonstration .motion {
+  position: absolute;
+  right: 12px;
+  bottom: 10px;
+  background: #fffffff2;
+  color: var(--ink);
+  box-shadow: 0 1px 6px #111b3617;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.demonstration .motion:hover {
+  color: var(--blue);
+}
+dialog .demo-note, dialog .credits {
+  font-size: 13px;
+  color: var(--soft);
+  line-height: 1.55;
 }
 .focus {
   margin: 16px 0;
@@ -1191,17 +1200,18 @@ select {
 }
 .thumb {
   background: var(--paper);
-  width: 43px;
-  height: 43px;
+  overflow: hidden;
+  width: 60px;
+  height: 50px;
   flex: none;
   border-radius: 8px;
   color: var(--soft);
 }
-.thumb img {
-  width: 100%;
-  height: 100%;
+.thumb .visual img {
+  object-fit: cover;
+}
+.thumb .visual img[data-media$=".png"] {
   object-fit: contain;
-  mix-blend-mode: multiply;
 }
 .pick {
   padding: 8px 2px 8px 4px;
@@ -1352,15 +1362,15 @@ h2,
   height: 100%;
   max-height: 41px;
 }
-.thumb .pose {
-  transform: scale(1.35);
+.thumb .map {
+  width: 100%;
 }
 .tools small {
   font-size: 12px;
 }
 @media (max-width: 890px) {
   .hero {
-    height: clamp(128px, calc(100svh - 710px - env(safe-area-inset-bottom)), 226px);
+    height: clamp(156px, calc(100svh - 685px - env(safe-area-inset-bottom)), 236px);
   }
   .session-head {
     margin: 9px 0 7px;

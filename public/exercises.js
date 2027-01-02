@@ -1,5 +1,4 @@
-const { moves, plans, week, demos, metadata, equipmentTypes, groups, loads, setKinds, originals } = library
-const originalIDs = new Set(originals)
+const { moves, plans, week, demos, metadata, equipmentTypes, groups, loads, setKinds } = library
 const normalize = (s) =>
   String(s)
     .toLowerCase()

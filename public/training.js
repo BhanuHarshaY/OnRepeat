@@ -459,13 +459,14 @@ function drawMatches(preserve = false) {
         const pos = p.ids.indexOf(id),
           m = metadata[id],
           star = db.stars[id]
-        const thumb = hasDrawing(id) ? drawing(id, false) : anatomy(id)
+        const thumb = demos[id] ? visual(id, true) : anatomy(id)
         return `<div class="match ${pos >= 0 ? 'selected' : ''}">${button('preview', thumb, 'thumb', 'View exercise details', id)}${button('pick', '<span>' + moves[id][0] + '<small>' + esc(m.group) + ' · ' + m.tool + '</small></span><b>' + (pos >= 0 ? pos + 1 : icon('plus', 16)) + '</b>', 'pick', '', id)}${ico('star', 'star', star ? 'Unfavorite' : 'Favorite', star ? 'favorite' : '', id)}</div>`
       })
       .join('') +
     (found.length > p.limit ? button('expand', 'Show more', 'add') : '') +
     (found.length ? '' : '<p>No matches. Try another filter or create your own exercise.</p>')
   box.scrollTop = preserve ? scroll : 0
+  account.images(box)
   $('#selection').innerHTML = button(
     'commitPicks',
     p.purpose === 'template'
