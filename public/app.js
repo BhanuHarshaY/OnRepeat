@@ -131,15 +131,16 @@ const ico = (action, i, title, cls = '', value = '') => button(action, icon(i), 
 const nav = () =>
   `<nav>${[
     ['home', 'Home'],
-    ['add', 'Library'],
-    ['workout', 'Workout'],
+    ['add', 'Library', 'library'],
+    ['workout', 'Workout', 'today'],
     ['history', 'History'],
+    ['help', 'Info', 'info'],
     ['profile', 'Profile'],
   ]
-    .map(([n, t]) =>
+    .map(([n, t, symbol = n]) =>
       button(
         n,
-        icon(n === 'add' ? 'library' : n === 'workout' ? 'today' : n) + t,
+        icon(symbol) + t,
         page === n || (n === 'workout' && page === 'today') ? 'sel' : '',
       ),
     )
@@ -280,7 +281,7 @@ function logPage() {
 }
 function render() {
   if (signal.aborted) return
-  app.innerHTML = `<header><div class="bar">${button('today', '<img src="mark.svg" alt="">OnRepeat', 'brand')}${nav()}<div class="line accounttools">${account ? button('account', account.signedIn ? '<span id="header-status">' + esc(account.status) + '</span>' : 'Sign in', 'blue') : ''}${ico('help', 'info', 'How to use OnRepeat')}${ico('settings', 'settings', 'Settings and backup')}</div></div></header>
+  app.innerHTML = `<header><div class="bar">${button('today', '<img src="mark.svg" alt="">OnRepeat', 'brand')}${nav()}<div class="line accounttools">${account ? button('account', account.signedIn ? '<span id="header-status">' + esc(account.status) + '</span>' : 'Sign in', 'blue') : ''}${ico('settings', 'settings', 'Settings and backup')}</div></div></header>
  <main>${!storageOK ? '<p class="error">Storage is unavailable. Export your session before closing.</p>' : ''}${active() && day !== active() ? button('date', 'Return to running session · ' + fmt(active()), 'add', '', active()) : ''}${page === 'home' ? dashboard() : page === 'today' ? workout() : page === 'plan' ? plan() : logPage()}</main>`
   tick()
   bindSwipe()
@@ -450,7 +451,7 @@ function showHelp() {
       'profile',
       'Sync, back up or sign out',
       'Wait for <b>Synced</b> before closing the tab or switching devices. Open <b>Profile</b> to check sync, try <b>Sync now</b> or sign out on this device.',
-      'Tap the sliders beside the info button to open <b>Settings</b> and export or restore a backup. The file includes your workout history and notes, so keep it private.',
+      'Tap the sliders at the top right to open <b>Settings</b> and export or restore a backup. The file includes your workout history and notes, so keep it private.',
     ],
   ]
   if (guided()) {

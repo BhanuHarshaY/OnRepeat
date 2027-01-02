@@ -278,9 +278,13 @@ for (const guided of [false, true]) {
   for (const page of ['home', 'workout', 'history']) {
     click(page)
     const saved = read()
-    const headerHelp = $('.bar [data-act=help]')
-    assert.equal(headerHelp.getAttribute('aria-label'), 'How to use OnRepeat')
-    headerHelp.click()
+    assert.deepEqual(
+      Array.from(w.document.querySelectorAll('nav button'), (tab) => tab.textContent),
+      ['Home', 'Library', 'Workout', 'History', 'Info', 'Profile'],
+    )
+    assert.equal(w.document.querySelectorAll('[data-act=help]').length, 1)
+    assert.equal($('.accounttools [data-act=help]'), null)
+    $('nav [data-act=help]').click()
     assert($('#sheet').open)
     assert.equal($('#sheet-title').textContent, 'How to use OnRepeat')
     assert.equal(w.document.querySelectorAll('.help-steps li').length, 3)

@@ -1280,9 +1280,15 @@ h2,
     max-width: 560px;
   }
 }
-@media (min-width: 891px) and (max-width: 1030px) {
-  nav button svg {
-    display: none;
+@media (min-width: 891px) and (max-width: 960px) {
+  nav button {
+    font-size: 14px;
+    gap: 4px;
+  }
+}
+@media (max-width: 359px) {
+  nav button {
+    font-size: 11px;
   }
 }
 @media (max-width: 890px) {
@@ -1401,20 +1407,6 @@ h2,
   }
 }
 
-/* The help button shares the header with sync status and Settings. */
-.bar .accounttools {
-  gap: 8px;
-}
-.bar [data-act='account'] {
-  margin-right: 4px;
-}
-.bar [data-act='help'] {
-  margin-right: 0;
-}
-.bar [data-act='help']:is(:hover, :focus-visible) {
-  color: var(--blue);
-  background: var(--tint);
-}
 dialog[open]:has(.help) {
   display: flex;
   flex-direction: column;
@@ -1506,12 +1498,6 @@ dialog:has(.help) > .line {
   }
 }
 @media (max-width: 440px) {
-  .bar .accounttools {
-    gap: 2px;
-  }
-  .bar #header-status {
-    max-width: clamp(62px, 100vw - 250px, 105px);
-  }
   .help-steps {
     padding: 13px;
   }
